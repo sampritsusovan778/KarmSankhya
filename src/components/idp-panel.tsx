@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
@@ -12,11 +13,15 @@ interface IdpItemView {
   provider: string;
   durationHours: number;
   deliveryFormat: string;
+  prerequisiteCodes: string[];
   sequenceOrder: number;
   scheduledWeekStart: number;
   scheduledWeekEnd: number;
   targetCompetency: string;
   gapJustification: string;
+  priority: string;
+  needsDiagnostic: boolean;
+  batchSummary: string | null;
   status: string;
 }
 
@@ -28,6 +33,14 @@ interface IdpPlanView {
   generatedAt: string;
   items: IdpItemView[];
 }
+
+const PRIORITY_STYLES: Record<string, string> = {
+  CRITICAL: "border-red-200 bg-red-50 text-red-800",
+  HIGH: "border-amber-200 bg-amber-50 text-amber-900",
+  MEDIUM: "border-blue-200 bg-blue-50 text-blue-900",
+  LOW: "border-slate-200 bg-slate-100 text-slate-700",
+  MET: "border-emerald-200 bg-emerald-50 text-emerald-900",
+};
 
 export function IdpPanel({
   initialPlan,
@@ -46,7 +59,7 @@ export function IdpPanel({
   );
   const [horizonWeeks, setHorizonWeeks] = useState(initialPlan?.horizonWeeks ?? 8);
   const [busy, setBusy] = useState(false);
-  const [completingId, setCompletingId] = useState<string | null>(null);
+  const [actionId, setActionId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
   async function generatePlan(event: FormEvent) {
@@ -59,16 +72,19 @@ export function IdpPanel({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ weeklyHourBudget, horizonWeeks }),
       });
-      const body = (await res.json()) as { error?: string; proposal?: { items: unknown[]; deferredCount: number } };
+      const body = (await res.json()) as {
+        error?: string;
+        proposal?: { items: unknown[]; deferredCount: number };
+      };
       if (!res.ok) {
         setNotice({ kind: "err", text: body.error ?? "Failed to generate IDP." });
         return;
       }
       setNotice({
         kind: "ok",
-        text: `Generated IDP with ${body.proposal?.items.length ?? 0} scheduled item(s)${
+        text: `Generated logical IDP with ${body.proposal?.items.length ?? 0} scheduled item(s)${
           body.proposal && body.proposal.deferredCount > 0
-            ? ` (${body.proposal.deferredCount} deferred beyond hour budget)`
+            ? ` (${body.proposal.deferredCount} chain(s) deferred beyond hour budget)`
             : ""
         }.`,
       });
@@ -78,8 +94,29 @@ export function IdpPanel({
     }
   }
 
+  async function enrollItem(item: IdpItemView) {
+    setActionId(item.id);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/idp/enroll", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ catalogItemId: item.catalogItemId, idpItemId: item.id }),
+      });
+      const body = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setNotice({ kind: "err", text: body.error ?? "Failed to enroll." });
+        return;
+      }
+      setNotice({ kind: "ok", text: `Enrolled in ${item.externalId}.` });
+      router.refresh();
+    } finally {
+      setActionId(null);
+    }
+  }
+
   async function markComplete(item: IdpItemView) {
-    setCompletingId(item.id);
+    setActionId(item.id);
     setNotice(null);
     try {
       const res = await fetch("/api/idp/complete", {
@@ -98,11 +135,11 @@ export function IdpPanel({
       }
       setNotice({
         kind: "ok",
-        text: `Completed ${item.externalId}: appended ${body.evidenceAppended ?? 0} COURSE_COMPLETION ledger entry(s) and updated gaps.`,
+        text: `Verified ${item.externalId}: appended ${body.evidenceAppended ?? 0} COURSE_COMPLETION ledger entry(s).`,
       });
       router.refresh();
     } finally {
-      setCompletingId(null);
+      setActionId(null);
     }
   }
 
@@ -113,52 +150,52 @@ export function IdpPanel({
           onSubmit={generatePlan}
           className="flex flex-wrap items-end gap-4 rounded-lg border border-slate-200 bg-white p-4"
         >
-        <div>
-          <label htmlFor="weekly-budget" className="block text-xs font-semibold text-slate-700">
-            Weekly Hour Budget
-          </label>
-          <input
-            id="weekly-budget"
-            type="number"
-            min={1}
-            max={40}
-            step={0.5}
-            value={weeklyHourBudget}
-            onChange={(e) => setWeeklyHourBudget(Number(e.target.value))}
-            className="mt-1 w-28 rounded border border-slate-300 px-2.5 py-1.5 text-sm"
-          />
-        </div>
+          <div>
+            <label htmlFor="weekly-budget" className="block text-xs font-semibold text-slate-700">
+              Weekly Hour Budget
+            </label>
+            <input
+              id="weekly-budget"
+              type="number"
+              min={1}
+              max={40}
+              step={0.5}
+              value={weeklyHourBudget}
+              onChange={(e) => setWeeklyHourBudget(Number(e.target.value))}
+              className="mt-1 w-28 rounded border border-slate-300 px-2.5 py-1.5 text-sm"
+            />
+          </div>
 
-        <div>
-          <label htmlFor="horizon-weeks" className="block text-xs font-semibold text-slate-700">
-            Horizon (Weeks)
-          </label>
-          <input
-            id="horizon-weeks"
-            type="number"
-            min={1}
-            max={52}
-            value={horizonWeeks}
-            onChange={(e) => setHorizonWeeks(Number(e.target.value))}
-            className="mt-1 w-28 rounded border border-slate-300 px-2.5 py-1.5 text-sm"
-          />
-        </div>
+          <div>
+            <label htmlFor="horizon-weeks" className="block text-xs font-semibold text-slate-700">
+              Horizon (Weeks)
+            </label>
+            <input
+              id="horizon-weeks"
+              type="number"
+              min={1}
+              max={52}
+              value={horizonWeeks}
+              onChange={(e) => setHorizonWeeks(Number(e.target.value))}
+              className="mt-1 w-28 rounded border border-slate-300 px-2.5 py-1.5 text-sm"
+            />
+          </div>
 
-        <button
-          type="submit"
-          disabled={busy}
-          className="rounded bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-950 disabled:opacity-60"
-        >
-          {busy ? "Computing..." : initialPlan ? "Regenerate IDP" : "Generate IDP"}
-        </button>
+          <button
+            type="submit"
+            disabled={busy}
+            className="rounded bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-950 disabled:opacity-60"
+          >
+            {busy ? "Computing..." : initialPlan ? "Regenerate IDP" : "Generate IDP"}
+          </button>
 
-        <p className="text-xs text-slate-600">
-          Max capacity:{" "}
-          <span className="font-mono font-semibold">
-            {(weeklyHourBudget * horizonWeeks).toFixed(1)} hrs
-          </span>
-        </p>
-      </form>
+          <p className="text-xs text-slate-600">
+            Max capacity:{" "}
+            <span className="font-mono font-semibold">
+              {(weeklyHourBudget * horizonWeeks).toFixed(1)} hrs
+            </span>
+          </p>
+        </form>
       )}
 
       {notice && (
@@ -202,13 +239,13 @@ export function IdpPanel({
                   <th scope="col" className="px-4 py-3">Weeks</th>
                   <th scope="col" className="px-4 py-3">Course / Batch</th>
                   <th scope="col" className="px-4 py-3">Hours</th>
-                  <th scope="col" className="px-4 py-3">Gap Justification</th>
-                  <th scope="col" className="px-4 py-3">Status</th>
+                  <th scope="col" className="px-4 py-3">Justification &amp; Guidance</th>
+                  <th scope="col" className="px-4 py-3">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {initialPlan.items.map((item) => (
-                  <tr key={item.id} className="hover:bg-slate-50">
+                  <tr key={item.id} className="align-top hover:bg-slate-50">
                     <td className="px-4 py-3 font-mono text-xs text-slate-600">
                       {item.sequenceOrder}
                     </td>
@@ -218,35 +255,82 @@ export function IdpPanel({
                         ? `–W${item.scheduledWeekEnd}`
                         : ""}
                     </td>
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-slate-900">{item.titleEn}</p>
+                    <td className="px-4 py-3 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
+                            PRIORITY_STYLES[item.priority] ?? ""
+                          }`}
+                        >
+                          {item.priority}
+                        </span>
+                        <p className="font-semibold text-slate-900">{item.titleEn}</p>
+                      </div>
                       <p className="font-mono text-[11px] text-slate-500">
                         {item.externalId} · {item.source} · {item.deliveryFormat}
                       </p>
+                      {item.prerequisiteCodes.length > 0 && (
+                        <p className="text-[11px] text-amber-800">
+                          Prerequisites: {item.prerequisiteCodes.join(", ")}
+                        </p>
+                      )}
+                      {item.batchSummary && (
+                        <p className="text-[11px] font-medium text-indigo-800">
+                          {item.batchSummary}
+                        </p>
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-800">
                       {item.durationHours}h
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-700">{item.gapJustification}</td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      {item.status === "COMPLETED" ? (
-                        <span className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-900">
-                          COMPLETED
-                        </span>
-                      ) : canVerifyCompletion ? (
-                        <button
-                          type="button"
-                          disabled={completingId === item.id}
-                          onClick={() => markComplete(item)}
-                          className="rounded border border-blue-800 bg-white px-2.5 py-1 text-xs font-semibold text-blue-900 hover:bg-blue-50 disabled:opacity-60"
+                    <td className="px-4 py-3 space-y-1.5 text-xs text-slate-700">
+                      <p>{item.gapJustification}</p>
+                      {item.needsDiagnostic && (
+                        <Link
+                          href={`/diagnostics/${encodeURIComponent(item.targetCompetency)}`}
+                          className="inline-flex rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-100"
                         >
-                          {completingId === item.id ? "Saving..." : "Verify Complete"}
-                        </button>
-                      ) : (
-                        <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                          {item.status} (webhook/SME verified)
-                        </span>
+                          Verify Diagnostic First →
+                        </Link>
                       )}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 space-y-1.5">
+                      <div className="flex flex-col gap-1.5">
+                        <Link
+                          href={`/catalog?item=${encodeURIComponent(item.externalId)}`}
+                          className="inline-flex justify-center rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                        >
+                          Open in Library
+                        </Link>
+
+                        {item.status === "COMPLETED" ? (
+                          <span className="inline-flex justify-center rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-900">
+                            COMPLETED
+                          </span>
+                        ) : canVerifyCompletion ? (
+                          <button
+                            type="button"
+                            disabled={actionId === item.id}
+                            onClick={() => markComplete(item)}
+                            className="rounded bg-blue-900 px-2.5 py-1 text-xs font-semibold text-white hover:bg-blue-950 disabled:opacity-60"
+                          >
+                            {actionId === item.id ? "Saving..." : "Verify Complete"}
+                          </button>
+                        ) : item.status === "ENROLLED" ? (
+                          <span className="inline-flex justify-center rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-900">
+                            ENROLLED
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={actionId === item.id}
+                            onClick={() => enrollItem(item)}
+                            className="rounded border border-blue-800 bg-white px-2.5 py-1 text-xs font-semibold text-blue-900 hover:bg-blue-50 disabled:opacity-60"
+                          >
+                            {actionId === item.id ? "Enrolling..." : "Enroll"}
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}

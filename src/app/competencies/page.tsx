@@ -9,6 +9,7 @@ import {
 } from "@/modules/competency";
 import { AppShell } from "@/components/app-shell";
 import { CompetencyEvidenceForm } from "@/components/competency-evidence-form";
+import { CompetencyLectureButtons } from "@/components/competency-lecture-modal";
 
 const DOMAIN_LABELS: Record<string, string> = {
   STATISTICAL: "Statistical",
@@ -140,6 +141,7 @@ export default async function CompetenciesPage({
                 <th scope="col" className="px-4 py-3">Effective</th>
                 <th scope="col" className="px-4 py-3">Confidence</th>
                 <th scope="col" className="px-4 py-3">Status</th>
+                <th scope="col" className="px-4 py-3">Learning Resources</th>
                 <th scope="col" className="px-4 py-3">Ledger Entries</th>
               </tr>
             </thead>
@@ -196,6 +198,13 @@ export default async function CompetenciesPage({
                       >
                         {statusBadge.label}
                       </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <CompetencyLectureButtons
+                        competencyCode={row.code}
+                        lectures={row.lectures}
+                        studyMaterialCount={row.studyMaterialCount}
+                      />
                     </td>
                     <td className="px-4 py-3 text-xs text-slate-600">
                       {row.recentEvidence.length === 0 ? (

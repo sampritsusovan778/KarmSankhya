@@ -591,15 +591,16 @@ export default async function DashboardPage({
             </Link>
 
             <Link
-              href="/copilot"
+              href="/catalog"
               className="rounded-lg border border-slate-200 bg-white p-4 hover:border-blue-800"
             >
               <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-900">
-                Study Aid
+                Library
               </p>
-              <h3 className="mt-1 text-sm font-bold text-slate-900">Scoped RAG Study Copilot</h3>
+              <h3 className="mt-1 text-sm font-bold text-slate-900">Learning Library</h3>
               <p className="mt-1 text-xs text-slate-600">
-                Ask questions strictly grounded in approved MoSPI and NSSTA training materials.
+                Browse iGOT courses, NSSTA TPAC batches, verified video lectures, and approved study
+                manuals.
               </p>
             </Link>
           </div>

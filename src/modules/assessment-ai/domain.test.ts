@@ -3,6 +3,7 @@ import {
   canTransitionQuestionStatus,
   computeItemTelemetry,
   deriveCompetencyLevelsFromExam,
+  evaluateProctoringStatus,
 } from "./domain";
 
 describe("assessment-ai domain: SME lifecycle state machine", () => {
@@ -74,5 +75,26 @@ describe("assessment-ai domain: deriveCompetencyLevelsFromExam", () => {
     );
     expect(incomplete[0]?.derivedLevel).toBe(2);
     expect(incomplete[0]?.cappedByMinItems).toBe(true);
+  });
+});
+
+describe("assessment-ai domain: evaluateProctoringStatus", () => {
+  it("classifies CLEAN, FLAGGED, and AUTO_SUBMITTED and withholds evidence on termination", () => {
+    expect(evaluateProctoringStatus([]).status).toBe("CLEAN");
+
+    const flagged = evaluateProctoringStatus([
+      { type: "TAB_SWITCH", timestamp: "2026-12-19T00:00:00Z", detail: "left tab" },
+    ]);
+    expect(flagged.status).toBe("FLAGGED");
+    expect(flagged.shouldWithholdEvidence).toBe(false);
+
+    const terminated = evaluateProctoringStatus([
+      { type: "TAB_SWITCH", timestamp: "2026-12-19T00:00:00Z", detail: "1" },
+      { type: "FULLSCREEN_EXIT", timestamp: "2026-12-19T00:00:05Z", detail: "2" },
+      { type: "NO_FACE", timestamp: "2026-12-19T00:00:15Z", detail: "3" },
+    ]);
+    expect(terminated.status).toBe("AUTO_SUBMITTED");
+    expect(terminated.violationCount).toBe(3);
+    expect(terminated.shouldWithholdEvidence).toBe(true);
   });
 });

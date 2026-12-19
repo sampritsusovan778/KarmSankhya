@@ -96,7 +96,7 @@ export function TrainerMaterialPanel({
         setNotice({ kind: "err", text: body.error ?? "Approval failed." });
         return;
       }
-      setNotice({ kind: "ok", text: "Material APPROVED for RAG Copilot & assessments." });
+      setNotice({ kind: "ok", text: "Material APPROVED for Learning Library & assessments." });
       router.refresh();
     } finally {
       setBusy(false);

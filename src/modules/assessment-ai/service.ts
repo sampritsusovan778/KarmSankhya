@@ -11,8 +11,10 @@ import {
   canTransitionQuestionStatus,
   computeItemTelemetry,
   deriveCompetencyLevelsFromExam,
+  evaluateProctoringStatus,
   generatedMcqSchema,
   type ItemAttemptObservation,
+  type ProctoringEvent,
   type QuestionStatus,
 } from "./domain";
 
@@ -152,7 +154,7 @@ export async function approveTrainingMaterial(
         entityId: updated.id,
         divisionId: updated.divisionId,
         cadre: actor.cadre,
-        reason: `Approved training material "${updated.title}" for RAG Copilot and assessments`,
+        reason: `Approved training material "${updated.title}" for Learning Library and assessments`,
       },
     });
 
@@ -379,10 +381,18 @@ export async function submitGovernedExam(
   actor: ActorContext,
   input: {
     title: string;
+    autoSubmitted?: boolean;
+    proctoringEvents?: ProctoringEvent[];
     answers: Array<{ questionId: string; selectedIndex: number }>;
   }
 ) {
   await assertPermission(actor, "assessment:take", { ownerId: actor.id });
+
+  const proctoring = evaluateProctoringStatus(
+    input.proctoringEvents ?? [],
+    3,
+    input.autoSubmitted ?? false
+  );
 
   return db.$transaction(async (tx) => {
     const questionIds = input.answers.map((a) => a.questionId);
@@ -422,51 +432,57 @@ export async function submitGovernedExam(
         correctCount,
         scorePercent,
         responses: breakdown,
+        proctored: true,
+        violationCount: proctoring.violationCount,
+        autoSubmitted: proctoring.status === "AUTO_SUBMITTED",
+        proctoringEvents: input.proctoringEvents ?? [],
+        proctoringStatus: proctoring.status,
         submittedAt: observedAt,
       },
     });
 
-    // Closed-loop evidence write: derive L1–L4 per tested competency inside the same $transaction.
-    const compScores = deriveCompetencyLevelsFromExam(
-      breakdown.map((b) => ({ competencyId: b.competencyId, isCorrect: b.isCorrect })),
-      new Map(
-        (
-          await tx.questionBankItem.groupBy({
-            by: ["competencyId"],
-            where: {
-              status: "ACTIVE",
-              competencyId: { in: Array.from(new Set(questions.map((q) => q.competencyId))) },
-            },
-            _count: { id: true },
-          })
-        ).map((row) => [row.competencyId, row._count.id])
-      )
-    );
-    const compMeta = new Map(questions.map((q) => [q.competencyId, q.competency]));
     const derivedEvidence: Array<{ competencyCode: string; derivedLevel: number; scorePercent: number }> = [];
+    if (!proctoring.shouldWithholdEvidence) {
+      const compScores = deriveCompetencyLevelsFromExam(
+        breakdown.map((b) => ({ competencyId: b.competencyId, isCorrect: b.isCorrect })),
+        new Map(
+          (
+            await tx.questionBankItem.groupBy({
+              by: ["competencyId"],
+              where: {
+                status: "ACTIVE",
+                competencyId: { in: Array.from(new Set(questions.map((q) => q.competencyId))) },
+              },
+              _count: { id: true },
+            })
+          ).map((row) => [row.competencyId, row._count.id])
+        )
+      );
+      const compMeta = new Map(questions.map((q) => [q.competencyId, q.competency]));
 
-    for (const cs of compScores) {
-      const meta = compMeta.get(cs.competencyId);
-      if (!meta) continue;
-      await tx.competencyEvidence.create({
-        data: {
-          userId: actor.id,
-          competencyId: cs.competencyId,
-          source: "DIAGNOSTIC",
-          level: cs.derivedLevel,
-          weight: SOURCE_WEIGHTS.DIAGNOSTIC,
-          confidence: SOURCE_BASE_CONFIDENCE.DIAGNOSTIC,
-          referenceId: attempt.id,
-          notes: `Governed assessment "${input.title}" (${cs.correctCount}/${cs.questionCount}, ${cs.scorePercent}%)`,
-          observedAt,
-          expiresAt: computeExpiryDate(observedAt, meta.validityMonths),
-        },
-      });
-      derivedEvidence.push({
-        competencyCode: meta.code,
-        derivedLevel: cs.derivedLevel,
-        scorePercent: cs.scorePercent,
-      });
+      for (const cs of compScores) {
+        const meta = compMeta.get(cs.competencyId);
+        if (!meta) continue;
+        await tx.competencyEvidence.create({
+          data: {
+            userId: actor.id,
+            competencyId: cs.competencyId,
+            source: "DIAGNOSTIC",
+            level: cs.derivedLevel,
+            weight: SOURCE_WEIGHTS.DIAGNOSTIC,
+            confidence: SOURCE_BASE_CONFIDENCE.DIAGNOSTIC,
+            referenceId: attempt.id,
+            notes: `Proctored assessment "${input.title}" (${cs.correctCount}/${cs.questionCount}, ${cs.scorePercent}%) [${proctoring.status}]`,
+            observedAt,
+            expiresAt: computeExpiryDate(observedAt, meta.validityMonths),
+          },
+        });
+        derivedEvidence.push({
+          competencyCode: meta.code,
+          derivedLevel: cs.derivedLevel,
+          scorePercent: cs.scorePercent,
+        });
+      }
     }
 
     await tx.auditLog.create({
@@ -479,8 +495,13 @@ export async function submitGovernedExam(
         entityId: attempt.id,
         divisionId: actor.divisionId,
         cadre: actor.cadre,
-        reason: `Submitted governed exam (${correctCount}/${questions.length}, ${scorePercent}%); appended ${derivedEvidence.length} evidence row(s)`,
-        metadata: { derivedEvidence },
+        reason: `Submitted proctored exam (${correctCount}/${questions.length}, ${scorePercent}%, proctoring=${proctoring.status}, violations=${proctoring.violationCount})`,
+        metadata: {
+          proctoringStatus: proctoring.status,
+          violationCount: proctoring.violationCount,
+          evidenceWithheld: proctoring.shouldWithholdEvidence,
+          derivedEvidence,
+        },
       },
     });
 
@@ -489,6 +510,9 @@ export async function submitGovernedExam(
       questionCount: questions.length,
       correctCount,
       scorePercent,
+      proctoringStatus: proctoring.status,
+      violationCount: proctoring.violationCount,
+      autoSubmitted: proctoring.status === "AUTO_SUBMITTED",
       derivedEvidence,
       breakdown,
     };

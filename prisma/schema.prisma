@@ -63,6 +63,15 @@ enum BenchmarkKind {
 enum CatalogSource {
   IGOT_KARMAYOGI
   NSSTA_TPAC
+  OPEN_SOURCE
+  YOUTUBE_LECTURE
+}
+
+enum CatalogResourceType {
+  COURSE
+  TPAC_BATCH
+  LECTURE_VIDEO
+  STUDY_MATERIAL
 }
 
 enum IdpItemStatus {
@@ -319,9 +328,12 @@ model DiagnosticAttempt {
 }
 
 model CatalogItem {
-  id                  String        @id @default(cuid())
-  externalId          String        @unique
+  id                  String              @id @default(cuid())
+  externalId          String              @unique
   source              CatalogSource
+  resourceType        CatalogResourceType @default(COURSE)
+  resourceUrl         String?
+  youtubeVideoId      String?
   titleEn             String
   titleHi             String
   provider            String
@@ -504,14 +516,19 @@ model QuestionBankItem {
 }
 
 model AssessmentAttempt {
-  id            String   @id @default(cuid())
-  userId        String
-  title         String
-  questionCount Int
-  correctCount  Int
-  scorePercent  Float
-  responses     Json
-  submittedAt   DateTime @default(now())
+  id               String   @id @default(cuid())
+  userId           String
+  title            String
+  questionCount    Int
+  correctCount     Int
+  scorePercent     Float
+  responses        Json
+  proctored        Boolean  @default(true)
+  violationCount   Int      @default(0)
+  autoSubmitted    Boolean  @default(false)
+  proctoringEvents Json?
+  proctoringStatus String   @default("CLEAN")
+  submittedAt      DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)
 

@@ -175,7 +175,7 @@ export default async function LandingPage() {
               <dd className="mt-1 text-slate-600">
                 {isHi
                   ? "दक्षता मैट्रिक्स, कौशल अंतराल, निदान प्रश्नोत्तरी, IDP और अध्ययन कोपायलट।"
-                  : "Competency matrix, skill gaps, diagnostic quizzes, IDP pathways, and grounded study copilot."}
+                  : "Competency matrix, skill gaps, diagnostic quizzes, IDP pathways, and unified learning library."}
               </dd>
             </div>
             <div className="rounded border border-slate-200 bg-slate-50 p-4">

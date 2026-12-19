@@ -67,8 +67,65 @@ export const questionTransitionSchema = z.object({
   stem: z.string().trim().min(10).max(500).optional(),
 });
 
+export const PROCTORING_EVENT_TYPES = [
+  "TAB_SWITCH",
+  "WINDOW_BLUR",
+  "FULLSCREEN_EXIT",
+  "NO_FACE",
+  "MULTIPLE_FACES",
+  "CAMERA_LOST",
+  "CLIPBOARD_BLOCKED",
+  "DEVTOOLS_SHORTCUT",
+] as const;
+
+export type ProctoringEventType = (typeof PROCTORING_EVENT_TYPES)[number];
+
+export const proctoringEventSchema = z.object({
+  type: z.enum(PROCTORING_EVENT_TYPES),
+  timestamp: z.string().min(1).max(64),
+  detail: z.string().max(240).default(""),
+});
+
+export type ProctoringEvent = z.infer<typeof proctoringEventSchema>;
+
+export type ProctoringStatus = "CLEAN" | "FLAGGED" | "AUTO_SUBMITTED";
+
+/**
+ * Pure proctoring strike evaluator.
+ * - Counts distinct violation events against `maxStrikes` (default 3).
+ * - Reaching maxStrikes or explicit client auto-submit marks AUTO_SUBMITTED.
+ */
+export function evaluateProctoringStatus(
+  events: readonly ProctoringEvent[],
+  maxStrikes = 3,
+  autoSubmitted = false
+): { status: ProctoringStatus; violationCount: number; shouldWithholdEvidence: boolean } {
+  const violationCount = events.length;
+  if (autoSubmitted || violationCount >= maxStrikes) {
+    return {
+      status: "AUTO_SUBMITTED",
+      violationCount,
+      shouldWithholdEvidence: true,
+    };
+  }
+  if (violationCount > 0) {
+    return {
+      status: "FLAGGED",
+      violationCount,
+      shouldWithholdEvidence: false,
+    };
+  }
+  return {
+    status: "CLEAN",
+    violationCount: 0,
+    shouldWithholdEvidence: false,
+  };
+}
+
 export const examSubmitSchema = z.object({
   title: z.string().trim().min(3).max(160).default("Governed Competency Assessment"),
+  autoSubmitted: z.boolean().default(false),
+  proctoringEvents: z.array(proctoringEventSchema).max(50).default([]),
   answers: z
     .array(
       z.object({

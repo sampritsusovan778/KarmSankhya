@@ -28,7 +28,6 @@ export type PermissionAction =
   | "assessment:take"
   | "assessment:review"
   | "material:ingest"
-  | "copilot:ask"
   | "analytics:learner"
   | "analytics:trainer"
   | "analytics:admin"
@@ -41,7 +40,6 @@ const ROLE_PERMISSIONS: Record<UserRole, readonly PermissionAction[]> = {
     "competency:read",
     "catalog:read",
     "assessment:take",
-    "copilot:ask",
     "analytics:learner",
   ],
   TRAINER: [
@@ -51,7 +49,6 @@ const ROLE_PERMISSIONS: Record<UserRole, readonly PermissionAction[]> = {
     "assessment:take",
     "assessment:review",
     "material:ingest",
-    "copilot:ask",
     "analytics:learner",
     "analytics:trainer",
   ],
@@ -65,7 +62,6 @@ const ROLE_PERMISSIONS: Record<UserRole, readonly PermissionAction[]> = {
     "assessment:take",
     "assessment:review",
     "material:ingest",
-    "copilot:ask",
     "analytics:learner",
     "analytics:trainer",
     "analytics:admin",

@@ -1,14 +1,26 @@
 import { z } from "zod";
 import type { GapItem } from "@/modules/competency/gap-domain";
 
+export interface CatalogBatchSummary {
+  batchCode: string;
+  location: string;
+  startDate: string;
+  endDate: string;
+  seatCapacity: number;
+  seatsBooked: number;
+  status: string;
+}
+
 export interface CatalogCandidate {
   id: string;
   externalId: string;
-  source: "IGOT_KARMAYOGI" | "NSSTA_TPAC";
+  source: "IGOT_KARMAYOGI" | "NSSTA_TPAC" | "OPEN_SOURCE" | "YOUTUBE_LECTURE";
+  resourceType?: "COURSE" | "TPAC_BATCH" | "LECTURE_VIDEO" | "STUDY_MATERIAL";
   titleEn: string;
   durationHours: number;
   difficultyLevel: number;
   prerequisiteCodes: string[];
+  batches?: CatalogBatchSummary[];
   mappings: Array<{
     competencyId: string;
     competencyCode: string;
@@ -16,10 +28,12 @@ export interface CatalogCandidate {
   }>;
 }
 
+export type RecommendedNextStep = "VERIFY_DIAGNOSTIC_FIRST" | "START_TRAINING";
+
 export interface PlannedIdpItem {
   catalogItemId: string;
   externalId: string;
-  source: "IGOT_KARMAYOGI" | "NSSTA_TPAC";
+  source: "IGOT_KARMAYOGI" | "NSSTA_TPAC" | "OPEN_SOURCE" | "YOUTUBE_LECTURE";
   titleEn: string;
   durationHours: number;
   sequenceOrder: number;
@@ -27,6 +41,9 @@ export interface PlannedIdpItem {
   scheduledWeekEnd: number;
   targetCompetency: string;
   gapJustification: string;
+  priority: GapItem["priority"];
+  recommendedStep: RecommendedNextStep;
+  batchNote: string | null;
 }
 
 export interface IdpPlanProposal {
@@ -38,6 +55,20 @@ export interface IdpPlanProposal {
   items: PlannedIdpItem[];
 }
 
+const PRIORITY_RANK: Record<GapItem["priority"], number> = {
+  CRITICAL: 0,
+  HIGH: 1,
+  MEDIUM: 2,
+  LOW: 3,
+  MET: 4,
+};
+
+const LENS_RANK: Record<GapItem["kind"], number> = {
+  CURRENT_ROLE: 0,
+  DIVISIONAL_MANDATE: 1,
+  CAREER_PROGRESSION: 2,
+};
+
 /**
  * Validates that prerequisite links form a DAG (no circular dependencies).
  * Returns the cycle node externalIds if a cycle is detected, or null if valid.
@@ -46,7 +77,7 @@ export function detectPrerequisiteCycle(
   candidates: readonly Pick<CatalogCandidate, "externalId" | "prerequisiteCodes">[]
 ): string[] | null {
   const byCode = new Map(candidates.map((c) => [c.externalId, c]));
-  const state = new Map<string, 0 | 1 | 2>(); // 0 unvisited, 1 visiting, 2 done
+  const state = new Map<string, 0 | 1 | 2>();
 
   function dfs(code: string): string[] | null {
     state.set(code, 1);
@@ -55,9 +86,7 @@ export function detectPrerequisiteCycle(
       for (const pre of node.prerequisiteCodes) {
         if (!byCode.has(pre)) continue;
         const nextState = state.get(pre) ?? 0;
-        if (nextState === 1) {
-          return [code, pre];
-        }
+        if (nextState === 1) return [code, pre];
         if (nextState === 0) {
           const cycle = dfs(pre);
           if (cycle) return cycle;
@@ -77,38 +106,81 @@ export function detectPrerequisiteCycle(
   return null;
 }
 
-function topologicalOrder(
-  selected: readonly CatalogCandidate[],
-  allByCode: ReadonlyMap<string, CatalogCandidate>
-): CatalogCandidate[] {
-  const selectedIds = new Set(selected.map((s) => s.externalId));
+function collectAtomicChain(
+  target: CatalogCandidate,
+  allByCode: ReadonlyMap<string, CatalogCandidate>,
+  completedIds: ReadonlySet<string>,
+  alreadyPlannedIds: ReadonlySet<string>,
+  chainTargetCode: string,
+  targetReason: string
+): Array<{ item: CatalogCandidate; targetCode: string; reason: string }> {
   const visited = new Set<string>();
-  const ordered: CatalogCandidate[] = [];
+  const chain: Array<{ item: CatalogCandidate; targetCode: string; reason: string }> = [];
 
-  function visit(item: CatalogCandidate) {
-    if (visited.has(item.externalId)) return;
-    visited.add(item.externalId);
-    for (const pre of item.prerequisiteCodes) {
-      const prereqItem = allByCode.get(pre);
-      if (prereqItem && selectedIds.has(prereqItem.externalId)) {
-        visit(prereqItem);
+  function visit(node: CatalogCandidate, reason: string) {
+    if (
+      completedIds.has(node.id) ||
+      alreadyPlannedIds.has(node.externalId) ||
+      visited.has(node.externalId)
+    ) {
+      return;
+    }
+    visited.add(node.externalId);
+    for (const preCode of node.prerequisiteCodes) {
+      const prereq = allByCode.get(preCode);
+      if (prereq) {
+        visit(
+          prereq,
+          `Prerequisite for ${node.externalId} (${node.titleEn}) addressing ${chainTargetCode}.`
+        );
       }
     }
-    ordered.push(item);
+    chain.push({ item: node, targetCode: chainTargetCode, reason });
   }
 
-  for (const item of selected) {
-    visit(item);
+  visit(target, targetReason);
+  return chain;
+}
+
+function describeUpcomingBatch(
+  item: CatalogCandidate,
+  now: Date
+): { note: string | null; startWeek: number | null; isFull: boolean } {
+  if (item.source !== "NSSTA_TPAC" || !item.batches || item.batches.length === 0) {
+    return { note: null, startWeek: null, isFull: false };
   }
-  return ordered;
+
+  const sorted = [...item.batches].sort(
+    (a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime()
+  );
+  const openBatch = sorted.find((b) => b.status === "OPEN" && b.seatsBooked < b.seatCapacity);
+  if (openBatch) {
+    const startMs = new Date(openBatch.startDate).getTime();
+    const diffWeeks = Math.max(1, Math.ceil((startMs - now.getTime()) / (7 * 24 * 60 * 60 * 1000)));
+    const openSeats = openBatch.seatCapacity - openBatch.seatsBooked;
+    return {
+      note: `Batch ${openBatch.batchCode} (${openBatch.startDate.slice(0, 10)}, ${openSeats} open seats).`,
+      startWeek: diffWeeks,
+      isFull: false,
+    };
+  }
+
+  const firstFull = sorted[0]!;
+  return {
+    note: `Batch full — waitlist / next cycle (${firstFull.batchCode}).`,
+    startWeek: null,
+    isFull: true,
+  };
 }
 
 /**
- * Pure constraint-aware IDP generator:
- * 1. Matches catalog items to prioritized skill gaps (CURRENT_ROLE / MANDATE / PROGRESSION).
- * 2. Pulls in unmet prerequisite items automatically (DAG-validated).
- * 3. Topologically sorts items so prerequisites precede dependent courses.
- * 4. Schedules items within the user's weeklyHourBudget × horizonWeeks cap.
+ * Logical, constraint-aware IDP generator:
+ * 1. Filters to actionable courses (`COURSE`/`TPAC_BATCH`) strictly advancing proficiency
+ *    (`mapping.grantsLevel > (gap.effectiveLevel ?? 0)`).
+ * 2. Processes gaps strictly by Priority (CRITICAL -> HIGH -> MEDIUM -> LOW) and Lens.
+ * 3. Adds prerequisite chains atomically only if the entire chain fits remaining budget.
+ * 4. Marks diagnostic-first guidance when evidence is unverified or expired.
+ * 5. Accounts for NSSTA TPAC batch seat availability and start weeks.
  */
 export function generateConstraintAwareIdp(
   gaps: readonly GapItem[],
@@ -117,6 +189,7 @@ export function generateConstraintAwareIdp(
     weeklyHourBudget: number;
     horizonWeeks: number;
     completedCatalogIds?: ReadonlySet<string>;
+    now?: Date;
   }
 ): IdpPlanProposal {
   const cycle = detectPrerequisiteCycle(catalog);
@@ -124,82 +197,135 @@ export function generateConstraintAwareIdp(
     throw new Error(`Circular course prerequisite detected involving: ${cycle.join(" -> ")}`);
   }
 
+  const now = options.now ?? new Date();
   const weeklyHourBudget = Math.max(1, Math.min(40, options.weeklyHourBudget));
   const horizonWeeks = Math.max(1, Math.min(52, options.horizonWeeks));
   const totalBudgetHours = Number((weeklyHourBudget * horizonWeeks).toFixed(1));
-  const completed = options.completedCatalogIds ?? new Set<string>();
-  const allByCode = new Map(catalog.map((c) => [c.externalId, c]));
+  const completedIds = options.completedCatalogIds ?? new Set<string>();
 
-  const chosen = new Map<string, { item: CatalogCandidate; targetCode: string; reason: string }>();
-
-  const activeGaps = gaps.filter((g) => g.gapLevels > 0 || g.isExpired);
-
-  function addWithPrereqs(item: CatalogCandidate, targetCode: string, reason: string) {
-    if (completed.has(item.id) || chosen.has(item.externalId)) return;
-    for (const preCode of item.prerequisiteCodes) {
-      const prereq = allByCode.get(preCode);
-      if (prereq && !completed.has(prereq.id) && !chosen.has(prereq.externalId)) {
-        addWithPrereqs(
-          prereq,
-          targetCode,
-          `Prerequisite for ${item.externalId} (${item.titleEn}) addressing ${targetCode}.`
-        );
-      }
-    }
-    chosen.set(item.externalId, { item, targetCode, reason });
-  }
-
-  for (const gap of activeGaps) {
-    const matching = catalog
-      .filter((c) =>
-        c.mappings.some((m) => m.competencyId === gap.competencyId && m.grantsLevel >= gap.targetLevel)
-      )
-      .sort((a, b) => a.durationHours - b.durationHours);
-
-    const best =
-      matching[0] ??
-      catalog
-        .filter((c) => c.mappings.some((m) => m.competencyId === gap.competencyId))
-        .sort((a, b) => a.durationHours - b.durationHours)[0];
-
-    if (!best) continue;
-
-    const currentLabel = gap.effectiveLevel !== null ? `L${gap.effectiveLevel}` : "unverified";
-    const reason = `${gap.priority} gap (${gap.kind.replace(/_/g, " ")}) on ${gap.competencyCode}: ${currentLabel} vs target L${gap.targetLevel}.`;
-    addWithPrereqs(best, gap.competencyCode, reason);
-  }
-
-  const orderedCandidates = topologicalOrder(
-    Array.from(chosen.values()).map((c) => c.item),
-    allByCode
+  const schedulableCatalog = catalog.filter(
+    (c) =>
+      c.resourceType === undefined ||
+      c.resourceType === "COURSE" ||
+      c.resourceType === "TPAC_BATCH"
   );
+  const allByCode = new Map(schedulableCatalog.map((c) => [c.externalId, c]));
 
+  const activeGaps = [...gaps]
+    .filter((g) => g.gapLevels > 0 || g.isExpired)
+    .sort((a, b) => {
+      const pDiff = PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
+      if (pDiff !== 0) return pDiff;
+      const lDiff = LENS_RANK[a.kind] - LENS_RANK[b.kind];
+      if (lDiff !== 0) return lDiff;
+      return b.gapLevels - a.gapLevels;
+    });
+
+  const plannedExternalIds = new Set<string>();
   const items: PlannedIdpItem[] = [];
   let cumulativeHours = 0;
   let deferredCount = 0;
 
-  for (const candidate of orderedCandidates) {
-    if (cumulativeHours + candidate.durationHours > totalBudgetHours) {
+  for (const gap of activeGaps) {
+    const currentLevel = gap.effectiveLevel ?? 0;
+
+    // Never recommend redundant courses at or below the officer's verified proficiency.
+    const advancingCourses = schedulableCatalog.filter(
+      (c) =>
+        !completedIds.has(c.id) &&
+        !plannedExternalIds.has(c.externalId) &&
+        c.mappings.some((m) => m.competencyId === gap.competencyId && m.grantsLevel > currentLevel)
+    );
+
+    if (advancingCourses.length === 0) continue;
+
+    // Prefer shortest course meeting targetLevel, otherwise highest advancing level.
+    const meetsTarget = advancingCourses
+      .filter((c) =>
+        c.mappings.some(
+          (m) => m.competencyId === gap.competencyId && m.grantsLevel >= gap.targetLevel
+        )
+      )
+      .sort((a, b) => a.durationHours - b.durationHours);
+
+    const best =
+      meetsTarget[0] ??
+      [...advancingCourses].sort((a, b) => {
+        const aMax = Math.max(
+          ...a.mappings
+            .filter((m) => m.competencyId === gap.competencyId)
+            .map((m) => m.grantsLevel)
+        );
+        const bMax = Math.max(
+          ...b.mappings
+            .filter((m) => m.competencyId === gap.competencyId)
+            .map((m) => m.grantsLevel)
+        );
+        return bMax - aMax || a.durationHours - b.durationHours;
+      })[0];
+
+    if (!best) continue;
+
+    const batchInfo = describeUpcomingBatch(best, now);
+    const currentLabel = gap.effectiveLevel !== null ? `L${gap.effectiveLevel}` : "unverified";
+    const baseReason = `${gap.priority} gap (${gap.kind.replace(/_/g, " ")}) on ${gap.competencyCode}: ${currentLabel} vs target L${gap.targetLevel}.${
+      batchInfo.note ? ` ${batchInfo.note}` : ""
+    }`;
+
+    const chain = collectAtomicChain(
+      best,
+      allByCode,
+      completedIds,
+      plannedExternalIds,
+      gap.competencyCode,
+      baseReason
+    );
+    if (chain.length === 0) continue;
+
+    const chainHours = chain.reduce((sum, node) => sum + node.item.durationHours, 0);
+    if (cumulativeHours + chainHours > totalBudgetHours) {
       deferredCount += 1;
       continue;
     }
-    const meta = chosen.get(candidate.externalId)!;
-    const startWeek = Math.floor(cumulativeHours / weeklyHourBudget) + 1;
-    cumulativeHours += candidate.durationHours;
-    const endWeek = Math.max(startWeek, Math.ceil(cumulativeHours / weeklyHourBudget));
 
-    items.push({
-      catalogItemId: candidate.id,
-      externalId: candidate.externalId,
-      source: candidate.source,
-      titleEn: candidate.titleEn,
-      durationHours: candidate.durationHours,
-      sequenceOrder: items.length + 1,
-      scheduledWeekStart: startWeek,
-      scheduledWeekEnd: Math.min(horizonWeeks, endWeek),
-      targetCompetency: meta.targetCode,
-      gapJustification: meta.reason,
-    });
+    const recommendedStep: RecommendedNextStep = gap.needsDiagnostic
+      ? "VERIFY_DIAGNOSTIC_FIRST"
+      : "START_TRAINING";
+
+    // Blended scheduling: if the final item is a TPAC batch within horizon, place prereqs before it.
+    const tpacWeekCap =
+      batchInfo.startWeek !== null && batchInfo.startWeek <= horizonWeeks
+        ? Math.max(1, batchInfo.startWeek - 1)
+        : null;
+
+    for (const node of chain) {
+      const nodeBatch = describeUpcomingBatch(node.item, now);
+      let startWeek = Math.floor(cumulativeHours / weeklyHourBudget) + 1;
+      cumulativeHours += node.item.durationHours;
+      let endWeek = Math.max(startWeek, Math.ceil(cumulativeHours / weeklyHourBudget));
+
+      if (node.item.externalId !== best.externalId && tpacWeekCap !== null) {
+        startWeek = Math.min(startWeek, tpacWeekCap);
+        endWeek = Math.min(endWeek, tpacWeekCap);
+      }
+
+      plannedExternalIds.add(node.item.externalId);
+      items.push({
+        catalogItemId: node.item.id,
+        externalId: node.item.externalId,
+        source: node.item.source,
+        titleEn: node.item.titleEn,
+        durationHours: node.item.durationHours,
+        sequenceOrder: items.length + 1,
+        scheduledWeekStart: Math.min(horizonWeeks, startWeek),
+        scheduledWeekEnd: Math.min(horizonWeeks, endWeek),
+        targetCompetency: node.targetCode,
+        gapJustification: node.reason,
+        priority: gap.priority,
+        recommendedStep,
+        batchNote: nodeBatch.note,
+      });
+    }
   }
 
   return {
@@ -239,11 +365,6 @@ const completionWebhookItemSchema = z.object({
   completedAt: z.string().datetime().optional(),
 });
 
-/**
- * Strict Sunbird/iGOT-contract webhook payload schema using discriminatedUnion:
- * - COURSE_COMPLETED requires completions (min 1)
- * - COURSE_UPSERT / BATCH_UPSERT require items (min 1)
- */
 export const sunbirdCatalogEventSchema = z.discriminatedUnion("eventType", [
   z.object({
     idempotencyKey: z.string().trim().min(4).max(128),
@@ -270,6 +391,11 @@ export type SunbirdCatalogEvent = z.infer<typeof sunbirdCatalogEventSchema>;
 export const idpGenerateRequestSchema = z.object({
   weeklyHourBudget: z.number().min(1).max(40).default(4),
   horizonWeeks: z.number().int().min(1).max(52).default(8),
+});
+
+export const idpEnrollSchema = z.object({
+  catalogItemId: z.string().min(1),
+  idpItemId: z.string().min(1).optional(),
 });
 
 export const courseCompleteSchema = z.object({

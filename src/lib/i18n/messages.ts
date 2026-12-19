@@ -14,7 +14,6 @@ export interface Messages {
   navCatalog: string;
   navIdp: string;
   navAssessments: string;
-  navCopilot: string;
   navAnalytics: string;
   navAudit: string;
   navSync: string;
@@ -24,7 +23,6 @@ export interface Messages {
   headingCatalog: string;
   headingIdp: string;
   headingAssessments: string;
-  headingCopilot: string;
   headingAnalytics: string;
   actionReviewGaps: string;
   actionOpenIdp: string;
@@ -55,20 +53,18 @@ export const MESSAGES: Record<Locale, Messages> = {
     navOverview: "Overview",
     navCompetencies: "Competencies",
     navGaps: "Gaps & Diagnostics",
-    navCatalog: "Catalog",
+    navCatalog: "Library",
     navIdp: "My IDP",
     navAssessments: "Assessments",
-    navCopilot: "Study Copilot",
     navAnalytics: "Analytics",
     navAudit: "Audit Trail",
     navSync: "iGOT Sync",
     headingSyncConsole: "iGOT Sync & Job Queue Console",
     headingCompetencies: "FRAC Matrix & Evidence Ledger",
     headingGaps: "Skill Gap Analysis & Baseline Diagnostics",
-    headingCatalog: "Unified Learning Catalog (iGOT & NSSTA TPAC)",
+    headingCatalog: "Unified Learning Library (Courses, Lectures & Manuals)",
     headingIdp: "Individual Development Plan (IDP)",
-    headingAssessments: "Governed Assessments & Training Materials",
-    headingCopilot: "Scoped RAG Study Copilot",
+    headingAssessments: "Proctored Assessments & SME Governance",
     headingAnalytics: "Workforce Readiness & Role Analytics",
     actionReviewGaps: "Review Skill Gaps",
     actionOpenIdp: "Open My IDP",
@@ -97,20 +93,18 @@ export const MESSAGES: Record<Locale, Messages> = {
     navOverview: "अवलोकन",
     navCompetencies: "दक्षताएँ",
     navGaps: "अंतराल एवं निदान",
-    navCatalog: "कैटलॉग",
+    navCatalog: "पुस्तकालय",
     navIdp: "मेरी IDP",
     navAssessments: "मूल्यांकन",
-    navCopilot: "अध्ययन कोपायलट",
     navAnalytics: "विश्लेषण",
     navAudit: "ऑडिट ट्रेल",
     navSync: "iGOT सिंक",
     headingSyncConsole: "iGOT सिंक एवं जॉब कतार कंसोल",
     headingCompetencies: "FRAC दक्षता मैट्रिक्स एवं साक्ष्य बही",
     headingGaps: "कौशल अंतराल विश्लेषण एवं आधारभूत निदान",
-    headingCatalog: "एकीकृत शिक्षण कैटलॉग (iGOT और NSSTA TPAC)",
+    headingCatalog: "एकीकृत शिक्षण पुस्तकालय (पाठ्यक्रम, व्याख्यान एवं मार्गदर्शिकाएँ)",
     headingIdp: "व्यक्तिगत विकास योजना (IDP)",
-    headingAssessments: "नियंत्रित मूल्यांकन एवं प्रशिक्षण सामग्री",
-    headingCopilot: "सीमित RAG अध्ययन कोपायलट",
+    headingAssessments: "निरीक्षित मूल्यांकन एवं SME शासन",
     headingAnalytics: "कार्यबल तत्परता एवं भूमिका विश्लेषण",
     actionReviewGaps: "कौशल अंतराल देखें",
     actionOpenIdp: "मेरी IDP खोलें",

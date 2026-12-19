@@ -19,7 +19,7 @@ function toStringArray(value: unknown): string[] {
 
 export async function listCatalogItems(
   actor: ActorContext,
-  sourceFilter?: "IGOT_KARMAYOGI" | "NSSTA_TPAC"
+  sourceFilter?: "IGOT_KARMAYOGI" | "NSSTA_TPAC" | "OPEN_SOURCE" | "YOUTUBE_LECTURE"
 ) {
   await assertPermission(actor, "catalog:read", { ownerId: actor.id });
 
@@ -41,7 +41,7 @@ export async function listCatalogItems(
           orderBy: { startDate: "asc" },
         },
       },
-      orderBy: [{ source: "asc" }, { externalId: "asc" }],
+      orderBy: [{ resourceType: "asc" }, { source: "asc" }, { externalId: "asc" }],
     }),
     db.courseEnrollment.findMany({
       where: { userId: actor.id },
@@ -57,6 +57,9 @@ export async function listCatalogItems(
       id: item.id,
       externalId: item.externalId,
       source: item.source,
+      resourceType: item.resourceType,
+      resourceUrl: item.resourceUrl,
+      youtubeVideoId: item.youtubeVideoId,
       titleEn: item.titleEn,
       titleHi: item.titleHi,
       provider: item.provider,
@@ -87,6 +90,152 @@ export async function listCatalogItems(
   });
 }
 
+export interface LibraryResourceItem {
+  id: string;
+  externalId: string;
+  kind: "COURSE" | "TPAC_BATCH" | "LECTURE_VIDEO" | "STUDY_MATERIAL" | "APPROVED_UPLOAD";
+  source: string;
+  titleEn: string;
+  titleHi: string;
+  provider: string;
+  description: string;
+  durationHours: number | null;
+  resourceUrl: string | null;
+  youtubeVideoId: string | null;
+  competencyCodes: string[];
+  prerequisiteCodes: string[];
+  enrollmentStatus: string | null;
+  batches: Array<{
+    id: string;
+    batchCode: string;
+    location: string;
+    startDate: string;
+    seatCapacity: number;
+    seatsBooked: number;
+    status: string;
+  }>;
+  chunks?: Array<{ id: string; chunkIndex: number; content: string; pageNumber: number | null }>;
+}
+
+/**
+ * Unified Learning Library combining CatalogItem entries (iGOT, TPAC, YouTube lectures,
+ * open-source manuals) and APPROVED Trainer-uploaded TrainingMaterial records.
+ */
+export async function listLibraryResources(
+  actor: ActorContext,
+  filters?: {
+    competency?: string;
+    tab?: "all" | "courses" | "lectures" | "materials";
+    q?: string;
+    item?: string;
+  }
+): Promise<{
+  resources: LibraryResourceItem[];
+  competencies: Array<{ code: string; nameEn: string }>;
+}> {
+  await assertPermission(actor, "catalog:read", { ownerId: actor.id });
+
+  const [catalogItems, approvedMaterials, competencies] = await Promise.all([
+    listCatalogItems(actor),
+    db.trainingMaterial.findMany({
+      where: { status: "APPROVED" },
+      include: {
+        competency: { select: { code: true, nameEn: true } },
+        uploadedBy: { select: { fullName: true } },
+        chunks: {
+          orderBy: { chunkIndex: "asc" },
+          take: 10,
+          select: { id: true, chunkIndex: true, content: true, pageNumber: true },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    }),
+    db.competency.findMany({
+      where: { isActive: true },
+      select: { code: true, nameEn: true },
+      orderBy: { code: "asc" },
+    }),
+  ]);
+
+  let resources: LibraryResourceItem[] = [
+    ...catalogItems.map((c) => ({
+      id: c.id,
+      externalId: c.externalId,
+      kind: c.resourceType,
+      source: c.source,
+      titleEn: c.titleEn,
+      titleHi: c.titleHi,
+      provider: c.provider,
+      description: c.description,
+      durationHours: c.durationHours,
+      resourceUrl: c.resourceUrl,
+      youtubeVideoId: c.youtubeVideoId,
+      competencyCodes: c.mappings.map((m) => m.competencyCode),
+      prerequisiteCodes: c.prerequisiteCodes,
+      enrollmentStatus: c.enrollmentStatus,
+      batches: c.batches.map((b) => ({
+        id: b.id,
+        batchCode: b.batchCode,
+        location: b.location,
+        startDate: b.startDate,
+        seatCapacity: b.seatCapacity,
+        seatsBooked: b.seatsBooked,
+        status: b.status,
+      })),
+    })),
+    ...approvedMaterials.map((m) => ({
+      id: m.id,
+      externalId: `MAT-${m.id.slice(-6).toUpperCase()}`,
+      kind: "APPROVED_UPLOAD" as const,
+      source: `NSSTA_${m.sourceType}`,
+      titleEn: m.title,
+      titleHi: m.title,
+      provider: m.uploadedBy.fullName,
+      description: `${m.fileName} · ${m.chunkCount} provenance chunk(s) approved for official reference.`,
+      durationHours: null,
+      resourceUrl: null,
+      youtubeVideoId: null,
+      competencyCodes: [m.competency.code],
+      prerequisiteCodes: [],
+      enrollmentStatus: null,
+      batches: [],
+      chunks: m.chunks,
+    })),
+  ];
+
+  const tab = filters?.tab ?? "all";
+  if (tab === "courses") {
+    resources = resources.filter((r) => r.kind === "COURSE" || r.kind === "TPAC_BATCH");
+  } else if (tab === "lectures") {
+    resources = resources.filter((r) => r.kind === "LECTURE_VIDEO");
+  } else if (tab === "materials") {
+    resources = resources.filter((r) => r.kind === "STUDY_MATERIAL" || r.kind === "APPROVED_UPLOAD");
+  }
+
+  if (filters?.competency) {
+    const code = filters.competency.trim().toUpperCase();
+    resources = resources.filter((r) => r.competencyCodes.includes(code));
+  }
+
+  if (filters?.item) {
+    const target = filters.item.trim().toUpperCase();
+    resources = resources.filter((r) => r.externalId.toUpperCase() === target);
+  }
+
+  if (filters?.q) {
+    const q = filters.q.trim().toLowerCase();
+    resources = resources.filter(
+      (r) =>
+        r.titleEn.toLowerCase().includes(q) ||
+        r.description.toLowerCase().includes(q) ||
+        r.externalId.toLowerCase().includes(q) ||
+        r.competencyCodes.some((c) => c.toLowerCase().includes(q))
+    );
+  }
+
+  return { resources, competencies };
+}
+
 export async function getActiveIdpPlan(actor: ActorContext, targetUserId?: string) {
   const subjectId = targetUserId ?? actor.id;
   const subject = await db.user.findUnique({
@@ -103,31 +252,41 @@ export async function getActiveIdpPlan(actor: ActorContext, targetUserId?: strin
     cadre: subject.cadre,
   });
 
-  const plan = await db.idpPlan.findFirst({
-    where: { userId: subject.id, isActive: true },
-    orderBy: { generatedAt: "desc" },
-    include: {
-      items: {
-        orderBy: { sequenceOrder: "asc" },
-        include: {
-          catalogItem: {
-            select: {
-              id: true,
-              externalId: true,
-              source: true,
-              titleEn: true,
-              titleHi: true,
-              durationHours: true,
-              provider: true,
-              deliveryFormat: true,
+  const [plan, gapReport] = await Promise.all([
+    db.idpPlan.findFirst({
+      where: { userId: subject.id, isActive: true },
+      orderBy: { generatedAt: "desc" },
+      include: {
+        items: {
+          orderBy: { sequenceOrder: "asc" },
+          include: {
+            catalogItem: {
+              select: {
+                id: true,
+                externalId: true,
+                source: true,
+                titleEn: true,
+                titleHi: true,
+                durationHours: true,
+                provider: true,
+                deliveryFormat: true,
+                prerequisiteCodes: true,
+                batches: {
+                  orderBy: { startDate: "asc" },
+                  take: 1,
+                },
+              },
             },
           },
         },
       },
-    },
-  });
+    }),
+    getUserGapReport(actor, subject.id),
+  ]);
 
   if (!plan) return null;
+
+  const gapByCode = new Map(gapReport.summary.items.map((g) => [g.competencyCode, g]));
 
   return {
     id: plan.id,
@@ -135,24 +294,34 @@ export async function getActiveIdpPlan(actor: ActorContext, targetUserId?: strin
     horizonWeeks: plan.horizonWeeks,
     totalPlannedHours: plan.totalPlannedHours,
     generatedAt: plan.generatedAt.toISOString(),
-    items: plan.items.map((item) => ({
-      id: item.id,
-      catalogItemId: item.catalogItemId,
-      externalId: item.catalogItem.externalId,
-      source: item.catalogItem.source,
-      titleEn: item.catalogItem.titleEn,
-      titleHi: item.catalogItem.titleHi,
-      provider: item.catalogItem.provider,
-      durationHours: item.catalogItem.durationHours,
-      deliveryFormat: item.catalogItem.deliveryFormat,
-      sequenceOrder: item.sequenceOrder,
-      scheduledWeekStart: item.scheduledWeekStart,
-      scheduledWeekEnd: item.scheduledWeekEnd,
-      targetCompetency: item.targetCompetency,
-      gapJustification: item.gapJustification,
-      status: item.status,
-      completedAt: item.completedAt ? item.completedAt.toISOString() : null,
-    })),
+    items: plan.items.map((item) => {
+      const gap = gapByCode.get(item.targetCompetency);
+      const nextBatch = item.catalogItem.batches[0];
+      return {
+        id: item.id,
+        catalogItemId: item.catalogItemId,
+        externalId: item.catalogItem.externalId,
+        source: item.catalogItem.source,
+        titleEn: item.catalogItem.titleEn,
+        titleHi: item.catalogItem.titleHi,
+        provider: item.catalogItem.provider,
+        durationHours: item.catalogItem.durationHours,
+        deliveryFormat: item.catalogItem.deliveryFormat,
+        prerequisiteCodes: toStringArray(item.catalogItem.prerequisiteCodes),
+        sequenceOrder: item.sequenceOrder,
+        scheduledWeekStart: item.scheduledWeekStart,
+        scheduledWeekEnd: item.scheduledWeekEnd,
+        targetCompetency: item.targetCompetency,
+        gapJustification: item.gapJustification,
+        priority: gap?.priority ?? "MEDIUM",
+        needsDiagnostic: gap?.needsDiagnostic ?? false,
+        batchSummary: nextBatch
+          ? `${nextBatch.batchCode} (${nextBatch.startDate.toISOString().slice(0, 10)}, ${Math.max(0, nextBatch.seatCapacity - nextBatch.seatsBooked)} open)`
+          : null,
+        status: item.status,
+        completedAt: item.completedAt ? item.completedAt.toISOString() : null,
+      };
+    }),
   };
 }
 
@@ -165,10 +334,16 @@ export async function generateAndSaveIdp(
   const gapReport = await getUserGapReport(actor, actor.id);
   const [catalogRows, completedRows] = await Promise.all([
     db.catalogItem.findMany({
-      where: { isActive: true },
+      where: {
+        isActive: true,
+        resourceType: { in: ["COURSE", "TPAC_BATCH"] },
+      },
       include: {
         mappings: {
           include: { competency: { select: { code: true } } },
+        },
+        batches: {
+          orderBy: { startDate: "asc" },
         },
       },
     }),
@@ -182,10 +357,20 @@ export async function generateAndSaveIdp(
     id: c.id,
     externalId: c.externalId,
     source: c.source,
+    resourceType: c.resourceType,
     titleEn: c.titleEn,
     durationHours: c.durationHours,
     difficultyLevel: c.difficultyLevel,
     prerequisiteCodes: toStringArray(c.prerequisiteCodes),
+    batches: c.batches.map((b) => ({
+      batchCode: b.batchCode,
+      location: b.location,
+      startDate: b.startDate.toISOString(),
+      endDate: b.endDate.toISOString(),
+      seatCapacity: b.seatCapacity,
+      seatsBooked: b.seatsBooked,
+      status: b.status,
+    })),
     mappings: c.mappings.map((m) => ({
       competencyId: m.competencyId,
       competencyCode: m.competency.code,
@@ -237,7 +422,7 @@ export async function generateAndSaveIdp(
         entityId: created.id,
         divisionId: actor.divisionId,
         cadre: actor.cadre,
-        reason: `Generated IDP (${proposal.items.length} items, ${proposal.totalPlannedHours}h / ${proposal.totalBudgetHours}h budget)`,
+        reason: `Generated logical IDP (${proposal.items.length} items, ${proposal.totalPlannedHours}h / ${proposal.totalBudgetHours}h budget)`,
       },
     });
 
@@ -248,10 +433,64 @@ export async function generateAndSaveIdp(
 }
 
 /**
- * Closed-loop completion (TRAINER/ADMIN verification only — OFFICIAL learners cannot self-attest).
- * Marks course/IDP item COMPLETED and appends COURSE_COMPLETION evidence for every mapped
- * competency inside a single Prisma transaction.
+ * Allows an OFFICIAL to enroll in their own RECOMMENDED IDP item (creates CourseEnrollment
+ * with status: "ENROLLED"). Never grants COURSE_COMPLETION evidence.
  */
+export async function enrollInIdpCourse(
+  actor: ActorContext,
+  input: { catalogItemId: string; idpItemId?: string }
+) {
+  await assertPermission(actor, "catalog:read", { ownerId: actor.id });
+
+  return db.$transaction(async (tx) => {
+    const course = await tx.catalogItem.findUnique({ where: { id: input.catalogItemId } });
+    if (!course) throw new Error("Catalog item not found.");
+
+    const enrollment = await tx.courseEnrollment.upsert({
+      where: {
+        userId_catalogItemId: {
+          userId: actor.id,
+          catalogItemId: course.id,
+        },
+      },
+      update: { status: "ENROLLED" },
+      create: {
+        userId: actor.id,
+        catalogItemId: course.id,
+        status: "ENROLLED",
+        progressPct: 0,
+      },
+    });
+
+    if (input.idpItemId) {
+      await tx.idpItem.updateMany({
+        where: {
+          id: input.idpItemId,
+          idpPlan: { userId: actor.id },
+          status: "RECOMMENDED",
+        },
+        data: { status: "ENROLLED" },
+      });
+    }
+
+    await tx.auditLog.create({
+      data: {
+        actorId: actor.id,
+        actorEmail: actor.email,
+        actorRole: actor.role,
+        action: "GOVERNANCE_TRANSITION",
+        entityType: "CourseEnrollment",
+        entityId: enrollment.id,
+        divisionId: actor.divisionId,
+        cadre: actor.cadre,
+        reason: `Enrolled in ${course.externalId} (${course.titleEn})`,
+      },
+    });
+
+    return { enrollmentId: enrollment.id, status: enrollment.status };
+  });
+}
+
 export async function completeCatalogCourse(
   actor: ActorContext,
   input: { catalogItemId: string; idpItemId?: string; targetUserId?: string }
@@ -363,10 +602,6 @@ export async function completeCatalogCourse(
   });
 }
 
-/**
- * Idempotent Sunbird/iGOT webhook processor.
- * Duplicate idempotencyKeys return immediately with { deduplicated: true }.
- */
 export async function ingestIgotWebhookEvent(event: SunbirdCatalogEvent) {
   const existingRun = await db.syncRunLog.findUnique({
     where: { idempotencyKey: event.idempotencyKey },
@@ -475,6 +710,7 @@ export async function ingestIgotWebhookEvent(event: SunbirdCatalogEvent) {
         create: {
           externalId: item.externalId,
           source: event.source,
+          resourceType: event.eventType === "BATCH_UPSERT" ? "TPAC_BATCH" : "COURSE",
           titleEn: item.titleEn,
           titleHi: item.titleHi ?? item.titleEn,
           provider: item.provider,

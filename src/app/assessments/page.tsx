@@ -76,27 +76,22 @@ export default async function AssessmentsPage() {
             }))}
           />
         ) : (
-          <section className="space-y-3">
-            <h2 className="text-lg font-semibold text-slate-900">
-              Approved Training Materials ({materials.length})
+          <section className="rounded-lg border border-blue-200 bg-blue-50/50 p-6">
+            <h2 className="text-base font-bold text-slate-900">
+              Looking for study manuals and video lectures?
             </h2>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {materials.map((mat) => (
-                <article key={mat.id} className="rounded-lg border border-slate-200 bg-white p-5">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-mono font-semibold text-blue-900">
-                      {mat.competency.code} · {mat.sourceType}
-                    </span>
-                    <span className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-900">
-                      {mat.status}
-                    </span>
-                  </div>
-                  <h3 className="mt-2 text-base font-bold text-slate-900">{mat.title}</h3>
-                  <p className="mt-1 font-mono text-xs text-slate-500">
-                    {mat.fileName} · {mat.chunkCount} chunks
-                  </p>
-                </article>
-              ))}
+            <p className="mt-1 text-sm text-slate-700">
+              All approved MoSPI/NSSTA training materials, open-access manuals, and verified video
+              lectures now live in the unified Learning Library. This page is dedicated to
+              proctored competency assessments.
+            </p>
+            <div className="mt-4">
+              <Link
+                href="/catalog?tab=materials"
+                className="inline-flex rounded bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-950"
+              >
+                Open Study Materials in Library →
+              </Link>
             </div>
           </section>
         )}

@@ -44,6 +44,13 @@ export interface CompetencyMatrixRow {
     expiresAt: string | null;
     verifiedByEmail: string | null;
   }>;
+  lectures: Array<{
+    externalId: string;
+    titleEn: string;
+    provider: string;
+    youtubeVideoId: string;
+  }>;
+  studyMaterialCount: number;
 }
 
 export async function listCompetencyOntology(
@@ -92,27 +99,81 @@ export async function getUserCompetencyMatrix(
     cadre: subject.cadre,
   });
 
-  const [competencies, benchmarks, evidence] = await Promise.all([
-    db.competency.findMany({
-      where: { isActive: true },
-      orderBy: [{ domain: "asc" }, { code: "asc" }],
-    }),
-    db.roleBenchmark.findMany({
-      where: {
-        designation: subject.designation,
-        cadre: subject.cadre,
-        kind: "CURRENT_ROLE",
-        OR: [{ divisionCode: null }, { divisionCode: subject.division.code }],
-      },
-    }),
-    db.competencyEvidence.findMany({
-      where: { userId: subject.id },
-      orderBy: { observedAt: "desc" },
-      include: {
-        verifiedBy: { select: { email: true } },
-      },
-    }),
-  ]);
+  const [competencies, benchmarks, evidence, catalogMappings, approvedMaterials] =
+    await Promise.all([
+      db.competency.findMany({
+        where: { isActive: true },
+        orderBy: [{ domain: "asc" }, { code: "asc" }],
+      }),
+      db.roleBenchmark.findMany({
+        where: {
+          designation: subject.designation,
+          cadre: subject.cadre,
+          kind: "CURRENT_ROLE",
+          OR: [{ divisionCode: null }, { divisionCode: subject.division.code }],
+        },
+      }),
+      db.competencyEvidence.findMany({
+        where: { userId: subject.id },
+        orderBy: { observedAt: "desc" },
+        include: {
+          verifiedBy: { select: { email: true } },
+        },
+      }),
+      db.catalogCompetencyMap.findMany({
+        where: {
+          catalogItem: {
+            isActive: true,
+            resourceType: { in: ["LECTURE_VIDEO", "STUDY_MATERIAL"] },
+          },
+        },
+        include: {
+          catalogItem: {
+            select: {
+              externalId: true,
+              titleEn: true,
+              provider: true,
+              resourceType: true,
+              youtubeVideoId: true,
+            },
+          },
+        },
+      }),
+      db.trainingMaterial.groupBy({
+        by: ["competencyId"],
+        where: { status: "APPROVED" },
+        _count: { id: true },
+      }),
+    ]);
+
+  const lecturesByComp = new Map<
+    string,
+    Array<{ externalId: string; titleEn: string; provider: string; youtubeVideoId: string }>
+  >();
+  const studyCountByComp = new Map<string, number>();
+
+  for (const row of approvedMaterials) {
+    studyCountByComp.set(row.competencyId, row._count.id);
+  }
+
+  for (const mapRow of catalogMappings) {
+    const item = mapRow.catalogItem;
+    if (item.resourceType === "LECTURE_VIDEO" && item.youtubeVideoId) {
+      const list = lecturesByComp.get(mapRow.competencyId) ?? [];
+      list.push({
+        externalId: item.externalId,
+        titleEn: item.titleEn,
+        provider: item.provider,
+        youtubeVideoId: item.youtubeVideoId,
+      });
+      lecturesByComp.set(mapRow.competencyId, list);
+    } else if (item.resourceType === "STUDY_MATERIAL") {
+      studyCountByComp.set(
+        mapRow.competencyId,
+        (studyCountByComp.get(mapRow.competencyId) ?? 0) + 1
+      );
+    }
+  }
 
   const targetByComp = new Map<string, number>();
   for (const bm of benchmarks) {
@@ -176,6 +237,8 @@ export async function getUserCompetencyMatrix(
         expiresAt: e.expiresAt ? e.expiresAt.toISOString() : null,
         verifiedByEmail: e.verifiedBy?.email ?? null,
       })),
+      lectures: lecturesByComp.get(comp.id) ?? [],
+      studyMaterialCount: studyCountByComp.get(comp.id) ?? 0,
     };
   });
 
