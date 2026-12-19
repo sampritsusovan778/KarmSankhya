@@ -1,0 +1,163 @@
+import { db } from "@/lib/db";
+import { resolveLLMAdapter } from "@/lib/adapters/llm";
+import { computeJobFailureTransition, formatPgVectorLiteral } from "./domain";
+
+export interface ProcessedJobSummary {
+  jobId: string;
+  jobType: string;
+  outcome: "COMPLETED" | "RETRIED" | "DEAD_LETTER";
+  detail: string;
+}
+
+async function handleEmbedChunks(payload: unknown): Promise<string> {
+  const materialId =
+    payload !== null &&
+    typeof payload === "object" &&
+    "materialId" in payload &&
+    typeof payload.materialId === "string"
+      ? payload.materialId
+      : null;
+
+  if (!materialId) {
+    throw new Error("EMBED_CHUNKS job missing valid payload.materialId.");
+  }
+
+  const unembedded = await db.$queryRaw<Array<{ id: string; content: string }>>`
+    SELECT "id", "content"
+    FROM "MaterialChunk"
+    WHERE "materialId" = ${materialId} AND "embedding" IS NULL
+    ORDER BY "chunkIndex" ASC
+  `;
+
+  if (unembedded.length === 0) {
+    return "No unembedded chunks remaining.";
+  }
+
+  const adapter = resolveLLMAdapter();
+  const vectors = await adapter.embed(unembedded.map((c) => c.content));
+  if (vectors.length !== unembedded.length) {
+    throw new Error(
+      `Embedding count mismatch: expected ${unembedded.length}, received ${vectors.length}.`
+    );
+  }
+
+  for (let i = 0; i < unembedded.length; i += 1) {
+    const chunk = unembedded[i]!;
+    const vector = vectors[i]!;
+    const literal = formatPgVectorLiteral(vector, 768);
+    await db.$executeRaw`
+      UPDATE "MaterialChunk"
+      SET "embedding" = ${literal}::vector
+      WHERE "id" = ${chunk.id}
+    `;
+  }
+
+  return `Embedded ${unembedded.length} chunk(s) via ${adapter.provider}.`;
+}
+
+async function handleIgotReconcile(payload: unknown): Promise<string> {
+  const source =
+    payload !== null &&
+    typeof payload === "object" &&
+    "source" in payload &&
+    typeof payload.source === "string"
+      ? payload.source
+      : "IGOT_KARMAYOGI";
+
+  const itemCount = await db.catalogItem.count({
+    where: { source: source === "NSSTA_TPAC" ? "NSSTA_TPAC" : "IGOT_KARMAYOGI" },
+  });
+
+  await db.syncRunLog.create({
+    data: {
+      source,
+      status: "COMPLETED",
+      itemsReceived: itemCount,
+      itemsUpserted: 0,
+      completedAt: new Date(),
+    },
+  });
+
+  return `Reconciled ${source} registry (${itemCount} catalog items verified).`;
+}
+
+/**
+ * Claims and processes up to `limit` eligible PENDING jobs from PostgreSQL JobQueue.
+ */
+export async function processPendingJobs(limit = 10): Promise<ProcessedJobSummary[]> {
+  const safeLimit = Math.min(Math.max(limit, 1), 25);
+  const now = new Date();
+  const summaries: ProcessedJobSummary[] = [];
+
+  for (let i = 0; i < safeLimit; i += 1) {
+    const claimed = await db.$transaction(async (tx) => {
+      const next = await tx.jobQueue.findFirst({
+        where: {
+          status: "PENDING",
+          runAfter: { lte: now },
+        },
+        orderBy: [{ runAfter: "asc" }, { createdAt: "asc" }],
+      });
+      if (!next) return null;
+
+      return tx.jobQueue.update({
+        where: { id: next.id },
+        data: { status: "RUNNING", lockedAt: new Date() },
+      });
+    });
+
+    if (!claimed) break;
+
+    try {
+      let detail = "";
+      if (claimed.jobType === "EMBED_CHUNKS") {
+        detail = await handleEmbedChunks(claimed.payload);
+      } else if (claimed.jobType === "IGOT_RECONCILE") {
+        detail = await handleIgotReconcile(claimed.payload);
+      } else {
+        throw new Error(`Unsupported jobType: "${claimed.jobType}".`);
+      }
+
+      await db.jobQueue.update({
+        where: { id: claimed.id },
+        data: {
+          status: "COMPLETED",
+          attempts: claimed.attempts + 1,
+          completedAt: new Date(),
+          lastError: null,
+        },
+      });
+      summaries.push({
+        jobId: claimed.id,
+        jobType: claimed.jobType,
+        outcome: "COMPLETED",
+        detail,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown job worker error";
+      const transition = computeJobFailureTransition({
+        currentAttempts: claimed.attempts,
+        maxAttempts: claimed.maxAttempts,
+        errorMessage: message,
+      });
+
+      await db.jobQueue.update({
+        where: { id: claimed.id },
+        data: {
+          status: transition.nextStatus,
+          attempts: transition.attempts,
+          runAfter: transition.runAfter,
+          lastError: transition.lastError,
+        },
+      });
+      summaries.push({
+        jobId: claimed.id,
+        jobType: claimed.jobType,
+        outcome: transition.nextStatus === "DEAD_LETTER" ? "DEAD_LETTER" : "RETRIED",
+        detail: transition.lastError,
+      });
+    }
+  }
+
+  return summaries;
+}

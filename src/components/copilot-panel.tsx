@@ -14,6 +14,7 @@ interface CopilotPayload {
   supported: boolean;
   answer: string;
   provider: string | null;
+  retrievalMode?: "pgvector" | "lexical_unembedded" | "none";
   citations: Citation[];
 }
 
@@ -94,9 +95,10 @@ export function CopilotPanel() {
             >
               {result.supported ? "GROUNDED IN APPROVED SOURCES" : "INSUFFICIENT APPROVED EVIDENCE"}
             </span>
-            {result.provider && (
-              <span className="font-mono text-xs text-slate-500">Provider: {result.provider}</span>
-            )}
+            <div className="flex items-center gap-2 font-mono text-xs text-slate-500">
+              {result.retrievalMode && <span>Mode: {result.retrievalMode}</span>}
+              {result.provider && <span>· Provider: {result.provider}</span>}
+            </div>
           </div>
 
           <p className="text-sm leading-relaxed text-slate-900">{result.answer}</p>

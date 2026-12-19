@@ -9,4 +9,4 @@ export {
   type RetrievableChunk,
 } from "./domain";
 
-export { askStudyCopilot, type CopilotResponse } from "./service";
+export { askStudyCopilot, type CopilotResponse, type RetrievalMode } from "./service";
