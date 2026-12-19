@@ -100,6 +100,7 @@ model User {
   auditEvents AuditLog[]           @relation("AuditActor")
   evidence    CompetencyEvidence[] @relation("EvidenceSubject")
   verified    CompetencyEvidence[] @relation("EvidenceVerifier")
+  diagnostics DiagnosticAttempt[]
 
   @@index([role, divisionId])
   @@index([cadre])
@@ -182,8 +183,10 @@ model Competency {
   createdAt           DateTime         @default(now())
   updatedAt           DateTime         @updatedAt
 
-  benchmarks RoleBenchmark[]
-  evidence   CompetencyEvidence[]
+  benchmarks          RoleBenchmark[]
+  evidence            CompetencyEvidence[]
+  diagnosticQuestions DiagnosticQuestion[]
+  diagnosticAttempts  DiagnosticAttempt[]
 
   @@index([domain, isActive])
 }
@@ -229,4 +232,39 @@ model CompetencyEvidence {
   @@index([userId, competencyId, observedAt])
   @@index([source])
   @@index([expiresAt])
+}
+
+model DiagnosticQuestion {
+  id            String   @id @default(cuid())
+  competencyId  String
+  targetLevel   Int
+  stem          String
+  options       Json
+  correctIndex  Int
+  explanation   String
+  blueprintTag  String
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  competency Competency @relation(fields: [competencyId], references: [id], onDelete: Cascade)
+
+  @@index([competencyId, isActive, targetLevel])
+}
+
+model DiagnosticAttempt {
+  id             String   @id @default(cuid())
+  userId         String
+  competencyId   String
+  questionCount  Int
+  correctCount   Int
+  scorePercent   Float
+  derivedLevel   Int
+  responses      Json
+  evidenceId     String?
+  submittedAt    DateTime @default(now())
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  competency Competency @relation(fields: [competencyId], references: [id], onDelete: Restrict)
+
+  @@index([userId, competencyId, submittedAt])
 }

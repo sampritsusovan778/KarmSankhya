@@ -21,9 +21,9 @@
 
 ### Gap Engine & Baseline Diagnostics (`GAP`)
 
-- [ ] **GAP-01**: Deterministic gap engine computes skill gaps across current role benchmark, career progression target, and divisional mandates with explicit provenance/breakdown.
-- [ ] **GAP-02**: System identifies low-confidence or expired-validity skills and recommends targeted baseline diagnostics.
-- [ ] **GAP-03**: Official can take short, blueprint-locked diagnostic quizzes; completion appends diagnostic evidence to the ledger and recalculates gaps.
+- [x] **GAP-01**: Deterministic gap engine computes skill gaps across current role benchmark, career progression target, and divisional mandates with explicit provenance/breakdown.
+- [x] **GAP-02**: System identifies low-confidence or expired-validity skills and recommends targeted baseline diagnostics.
+- [x] **GAP-03**: Official can take short, blueprint-locked diagnostic quizzes; completion appends diagnostic evidence to the ledger and recalculates gaps.
 
 ### Unified Catalog, iGOT Adapter & IDP Engine (`CAT`)
 

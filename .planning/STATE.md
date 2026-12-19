@@ -5,16 +5,16 @@
 See: `.planning/PROJECT.md` (updated 2026-12-19)
 
 **Core value:** A closed-loop operational system where an official's verified competency ledger drives constraint-aware training plans, uploaded training materials produce SME-reviewed, citation-linked MCQ assessments, and completed learning automatically updates workforce readiness analytics.
-**Current focus:** Phase 3 — Gap Engine & Baseline Diagnostics
+**Current focus:** Phase 4 — Unified Catalog, iGOT Adapter & IDP Engine
 
 ## Current Position
 
-Phase: 3 of 6 (Gap Engine & Baseline Diagnostics)
+Phase: 4 of 6 (Unified Catalog, iGOT Adapter & IDP Engine)
 Plan: Not yet created
-Status: Phase 2 complete; ready to start Phase 3
-Last activity: 2026-12-19 — Phase 2 FRAC ontology, benchmarks, HRMS import, and evidence ledger completed
+Status: Phase 3 complete; ready to start Phase 4
+Last activity: 2026-12-19 — Phase 3 gap engine and blueprint-locked diagnostics completed
 
-Progress: [███░░░░░░░] 33%
+Progress: [█████░░░░░] 50%
 
 ## Accumulated Context
 

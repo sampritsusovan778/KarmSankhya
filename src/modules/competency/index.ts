@@ -32,3 +32,21 @@ export {
   type CompetencyMatrixRow,
   type ImportPreviewResponse,
 } from "./service";
+
+export {
+  computeGapSummary,
+  diagnosticSubmitSchema,
+  scoreDiagnosticAttempt,
+  type BenchmarkTargetInput,
+  type DiagnosticQuestionKey,
+  type GapItem,
+  type GapPriority,
+  type GapSummary,
+  type ScoredDiagnosticResult,
+} from "./gap-domain";
+
+export {
+  getDiagnosticBlueprint,
+  getUserGapReport,
+  submitDiagnosticAttempt,
+} from "./gap-service";
