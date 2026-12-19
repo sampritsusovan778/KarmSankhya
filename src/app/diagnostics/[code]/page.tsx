@@ -20,7 +20,7 @@ export default async function DiagnosticPage({
   const blueprint = await getDiagnosticBlueprint(session, decodeURIComponent(code));
 
   return (
-    <AppShell user={session} locale={locale} activePath="/gaps">
+    <AppShell user={session} locale={locale} activePath="/dashboard">
       <div className="mx-auto max-w-3xl space-y-6">
         <div className="flex items-start justify-between gap-4">
           <div>
@@ -37,7 +37,7 @@ export default async function DiagnosticPage({
             </p>
           </div>
           <Link
-            href="/gaps"
+            href="/dashboard#gaps"
             className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
           >
             Back to Gaps

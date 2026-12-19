@@ -86,7 +86,7 @@ export function DiagnosticRunner({
           </p>
           <div className="mt-4 flex gap-3">
             <Link
-              href="/gaps"
+              href="/dashboard#gaps"
               className="rounded bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-950"
             >
               View Updated Gaps

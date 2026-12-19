@@ -17,12 +17,10 @@ export function AppShell({ user, locale, activePath, children }: AppShellProps) 
   const navItems = [
     { href: "/dashboard", label: m.navOverview, visible: true },
     { href: "/competencies", label: m.navCompetencies, visible: true },
-    { href: "/gaps", label: m.navGaps, visible: true },
     { href: "/catalog", label: m.navCatalog, visible: true },
     { href: "/idp", label: m.navIdp, visible: true },
     { href: "/assessments", label: m.navAssessments, visible: true },
     { href: "/copilot", label: m.navCopilot, visible: true },
-    { href: "/analytics", label: m.navAnalytics, visible: true },
     { href: "/catalog/sync", label: m.navSync, visible: user.role === "ADMIN" },
     { href: "/audit", label: m.navAudit, visible: user.role === "ADMIN" },
   ].filter((item) => item.visible);

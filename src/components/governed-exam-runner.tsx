@@ -141,7 +141,7 @@ export function GovernedExamRunner({ questions }: { questions: ExamQuestion[] })
               Back to Assessments
             </Link>
             <Link
-              href="/gaps"
+              href="/dashboard#gaps"
               className="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100"
             >
               View Updated Gaps
