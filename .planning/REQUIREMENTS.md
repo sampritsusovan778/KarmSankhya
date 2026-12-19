@@ -7,9 +7,9 @@
 
 ### Identity, RBAC/ABAC & Audit Trail (`IDN`)
 
-- [ ] **IDN-01**: User can authenticate via local credentials through an OIDC/SAML-ready auth boundary (pluggable provider interface).
-- [ ] **IDN-02**: Access control enforces both role (`OFFICIAL`, `TRAINER`, `ADMIN`) and attributes (division, cadre) on API routes, server actions, and UI views.
-- [ ] **IDN-03**: System writes immutable audit log entries for assessments, manual overrides, imports, role/scope changes, and governance transitions.
+- [x] **IDN-01**: User can authenticate via local credentials through an OIDC/SAML-ready auth boundary (pluggable provider interface).
+- [x] **IDN-02**: Access control enforces both role (`OFFICIAL`, `TRAINER`, `ADMIN`) and attributes (division, cadre) on API routes, server actions, and UI views.
+- [x] **IDN-03**: System writes immutable audit log entries for assessments, manual overrides, imports, role/scope changes, and governance transitions.
 
 ### FRAC Competency Ontology & Evidence Ledger (`CMP`)
 

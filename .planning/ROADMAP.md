@@ -4,7 +4,7 @@
 
 ## Phases
 
-- [ ] **Phase 1: Foundation, Identity, RBAC/ABAC & Audit Core** — Scaffold Next.js modular monolith, Neon/Prisma/`pgvector`, `en`/`hi` i18n, WCAG baseline shell, pluggable auth boundary, division/cadre RBAC/ABAC, and immutable audit log.
+- [x] **Phase 1: Foundation, Identity, RBAC/ABAC & Audit Core** — Scaffold Next.js modular monolith, Neon/Prisma/`pgvector`, `en`/`hi` i18n, WCAG baseline shell, pluggable auth boundary, division/cadre RBAC/ABAC, and immutable audit log.
 - [ ] **Phase 2: FRAC Competency Ontology & Evidence Ledger** — 4-domain MoSPI framework (L1–L5 rubrics), role benchmarks, HRMS CSV/JSON bulk import, append-only weighted evidence ledger, and deterministic effective-level calculation.
 - [ ] **Phase 3: Gap Engine & Baseline Diagnostics** — Multi-lens deterministic gap analysis (role, progression, mandate), low-confidence detection, and blueprint-locked diagnostic quizzes that feed back into the evidence ledger.
 - [ ] **Phase 4: Unified Catalog, iGOT Adapter & IDP Engine** — Normalized iGOT/TPAC catalog with FRAC crosswalk, Sunbird/iGOT-contract adapter & local test harness, PG job queue reconciliation, and constraint-aware IDP generator.
@@ -68,7 +68,7 @@
 
 | Phase | Plans Complete | Status |
 |-------|----------------|--------|
-| 1. Foundation, Identity, RBAC/ABAC & Audit Core | 0/TBD | Not started |
+| 1. Foundation, Identity, RBAC/ABAC & Audit Core | 1/1 | Complete |
 | 2. FRAC Competency Ontology & Evidence Ledger | 0/TBD | Not started |
 | 3. Gap Engine & Baseline Diagnostics | 0/TBD | Not started |
 | 4. Unified Catalog, iGOT Adapter & IDP Engine | 0/TBD | Not started |

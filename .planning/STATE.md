@@ -5,16 +5,16 @@
 See: `.planning/PROJECT.md` (updated 2026-12-19)
 
 **Core value:** A closed-loop operational system where an official's verified competency ledger drives constraint-aware training plans, uploaded training materials produce SME-reviewed, citation-linked MCQ assessments, and completed learning automatically updates workforce readiness analytics.
-**Current focus:** Phase 1 — Foundation, Identity, RBAC/ABAC & Audit Core
+**Current focus:** Phase 2 — FRAC Competency Ontology & Evidence Ledger
 
 ## Current Position
 
-Phase: 1 of 6 (Foundation, Identity, RBAC/ABAC & Audit Core)
+Phase: 2 of 6 (FRAC Competency Ontology & Evidence Ledger)
 Plan: Not yet created
-Status: Ready to plan Phase 1
-Last activity: 2026-12-19 — Project initialized and planning docs created
+Status: Phase 1 complete; ready to start Phase 2
+Last activity: 2026-12-19 — Phase 1 built, verified, and deployed to Neon DB (`SankhyaKarm`)
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [██░░░░░░░░] 17%
 
 ## Accumulated Context
 

@@ -1,0 +1,142 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  directUrl  = env("DIRECT_URL")
+  extensions = [vector]
+}
+
+enum UserRole {
+  OFFICIAL
+  TRAINER
+  ADMIN
+}
+
+enum AuditAction {
+  AUTH_LOGIN
+  AUTH_LOGOUT
+  AUTH_LOGIN_FAILED
+  ROLE_CHANGED
+  SCOPE_CHANGED
+  USER_CREATED
+  USER_UPDATED
+  ACCESS_DENIED
+  ASSESSMENT_SUBMITTED
+  MANUAL_OVERRIDE
+  IMPORT_COMMITTED
+  GOVERNANCE_TRANSITION
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  DEAD_LETTER
+}
+
+model Division {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  nameEn      String
+  nameHi      String
+  description String?
+  parentCode  String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users User[]
+
+  @@index([code])
+}
+
+model User {
+  id             String    @id @default(cuid())
+  employeeCode   String    @unique
+  email          String    @unique
+  passwordHash   String
+  fullName       String
+  fullNameHi     String?
+  designation    String
+  cadre          String
+  role           UserRole  @default(OFFICIAL)
+  authProvider   String    @default("local")
+  externalSub    String?
+  divisionId     String
+  preferredLang  String    @default("en")
+  isActive       Boolean   @default(true)
+  lastLoginAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  division    Division   @relation(fields: [divisionId], references: [id], onDelete: Restrict)
+  sessions    Session[]
+  auditEvents AuditLog[] @relation("AuditActor")
+
+  @@index([role, divisionId])
+  @@index([cadre])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+/// Append-only immutable audit trail. Never update or delete rows in application code.
+model AuditLog {
+  id          String      @id @default(cuid())
+  actorId     String?
+  actorEmail  String?
+  actorRole   UserRole?
+  action      AuditAction
+  entityType  String
+  entityId    String?
+  divisionId  String?
+  cadre       String?
+  reason      String?
+  metadata    Json?
+  ipAddress   String?
+  occurredAt  DateTime    @default(now())
+
+  actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, occurredAt])
+  @@index([action, occurredAt])
+  @@index([entityType, entityId])
+  @@index([divisionId, occurredAt])
+}
+
+/// PostgreSQL-backed async job queue for ingestion and catalog reconciliation.
+model JobQueue {
+  id          String    @id @default(cuid())
+  queueName   String
+  jobType     String
+  dedupeKey   String?   @unique
+  payload     Json
+  status      JobStatus @default(PENDING)
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(3)
+  lastError   String?
+  runAfter    DateTime  @default(now())
+  lockedAt    DateTime?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([queueName, status, runAfter])
+}
