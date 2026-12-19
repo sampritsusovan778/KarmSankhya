@@ -21,12 +21,12 @@ export function AppShell({ user, locale, activePath, children }: AppShellProps) 
     { href: "/catalog", label: "Catalog", visible: true },
     { href: "/idp", label: "My IDP", visible: true },
     { href: "/assessments", label: m.navAssessments, visible: true },
+    { href: "/copilot", label: m.navCopilot, visible: true },
+    { href: "/analytics", label: "Analytics", visible: true },
     { href: "/audit", label: m.navAudit, visible: user.role === "ADMIN" },
   ].filter((item) => item.visible);
 
-  const upcomingItems = [
-    { label: m.navCopilot, phase: "Phase 6" },
-  ];
+  const upcomingItems: Array<{ label: string; phase: string }> = [];
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">

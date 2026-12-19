@@ -44,11 +44,11 @@
 
 ### Scoped RAG Study Copilot & Role Dashboards (`COP` / `DSH`)
 
-- [ ] **COP-01**: Scoped RAG Study Copilot answers learner questions strictly from `APPROVED` ingested materials, enforcing inline provenance citations and refusing unsupported claims.
-- [ ] **DSH-01**: Learner dashboard displays competency matrix, prioritized skill gaps, active IDP, and assessment history.
-- [ ] **DSH-02**: Trainer dashboard displays material ingestion job status, question bank governance queue, item telemetry, and cohort weak areas.
-- [ ] **DSH-03**: Admin dashboard displays division/cadre competency heatmap, TPAC seat-demand forecasting, and pre/post training lift metrics.
-- [ ] **PLT-01**: Application supports English/Hindi (`en` / `hi`) i18n message architecture and meets WCAG 2.1 AA baseline accessibility (semantic landmarks, keyboard nav, contrast, ARIA).
+- [x] **COP-01**: Scoped RAG Study Copilot answers learner questions strictly from `APPROVED` ingested materials, enforcing inline provenance citations and refusing unsupported claims.
+- [x] **DSH-01**: Learner dashboard displays competency matrix, prioritized skill gaps, active IDP, and assessment history.
+- [x] **DSH-02**: Trainer dashboard displays material ingestion job status, question bank governance queue, item telemetry, and cohort weak areas.
+- [x] **DSH-03**: Admin dashboard displays division/cadre competency heatmap, TPAC seat-demand forecasting, and pre/post training lift metrics.
+- [x] **PLT-01**: Application supports English/Hindi (`en` / `hi`) i18n message architecture and meets WCAG 2.1 AA baseline accessibility (semantic landmarks, keyboard nav, contrast, ARIA).
 
 ## v2 / Out of Scope for v1
 
