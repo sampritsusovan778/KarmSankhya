@@ -1,0 +1,79 @@
+# Roadmap: SankhyaKarm
+
+**Overview:** 6 phases deliver SankhyaKarm as a modular-monolith Next.js application backed by Neon PostgreSQL (`pgvector`), Prisma ORM, and a provider-agnostic LLM layer — building from secure multi-scoped foundation through competency ledgers, diagnostics, catalog/IDP, governed AI assessments, and copilot/analytics dashboards.
+
+## Phases
+
+- [ ] **Phase 1: Foundation, Identity, RBAC/ABAC & Audit Core** — Scaffold Next.js modular monolith, Neon/Prisma/`pgvector`, `en`/`hi` i18n, WCAG baseline shell, pluggable auth boundary, division/cadre RBAC/ABAC, and immutable audit log.
+- [ ] **Phase 2: FRAC Competency Ontology & Evidence Ledger** — 4-domain MoSPI framework (L1–L5 rubrics), role benchmarks, HRMS CSV/JSON bulk import, append-only weighted evidence ledger, and deterministic effective-level calculation.
+- [ ] **Phase 3: Gap Engine & Baseline Diagnostics** — Multi-lens deterministic gap analysis (role, progression, mandate), low-confidence detection, and blueprint-locked diagnostic quizzes that feed back into the evidence ledger.
+- [ ] **Phase 4: Unified Catalog, iGOT Adapter & IDP Engine** — Normalized iGOT/TPAC catalog with FRAC crosswalk, Sunbird/iGOT-contract adapter & local test harness, PG job queue reconciliation, and constraint-aware IDP generator.
+- [ ] **Phase 5: Document Ingestion & Governed MCQ Assessment Engine** — Async PDF/DOCX/PPTX/transcript parser & `pgvector` embedder, provider-agnostic LLM layer with Zod validation, two-stage MCQ generator + verifier, SME review workflow, exam runner, and item telemetry.
+- [ ] **Phase 6: Scoped RAG Study Copilot & Role Dashboards** — Citation-enforced RAG Study Copilot bound to approved materials, plus Learner, Trainer, and Admin dashboards with heatmap, TPAC seat-demand forecasting, pre/post lift, and final a11y/i18n pass.
+
+## Phase Details
+
+### Phase 1: Foundation, Identity, RBAC/ABAC & Audit Core
+**Goal**: Establish the modular-monolith codebase, database connectivity (Neon + `pgvector`), auth/RBAC/ABAC boundary, audit trail, i18n scaffold, and accessible app shell.
+**Requirements**: `IDN-01`, `IDN-02`, `IDN-03`, `PLT-01` (foundation)
+**Success Criteria**:
+1. Clean modular layout exists (`src/modules/{identity,competency,catalog-igot,assessment-ai,copilot,analytics}`, `src/lib/{llm,parsers,auth,audit}`, `prisma/`).
+2. Local credential sign-in works behind an OIDC/SAML-ready auth interface with seeded `OFFICIAL`, `TRAINER`, and `ADMIN` accounts across divisions/cadres.
+3. RBAC/ABAC guards block cross-division and unauthorized role access on API routes and pages, and all sensitive actions append immutable audit rows.
+4. `en`/`hi` message switching and accessible navigation shell render cleanly on desktop and mobile viewports.
+
+### Phase 2: FRAC Competency Ontology & Evidence Ledger
+**Goal**: Implement the 4-domain FRAC ontology, role benchmarks, HRMS CSV/JSON importer, and append-only weighted evidence ledger.
+**Requirements**: `CMP-01`, `CMP-02`, `CMP-03`, `CMP-04`, `CMP-05`
+**Success Criteria**:
+1. Seeded MoSPI FRAC framework covers all 4 domains with L1–L5 rubrics and realistic role benchmarks.
+2. Admin can upload HRMS CSV/JSON profiles, preview validation results, and commit records idempotently.
+3. Effective competency level and confidence score are deterministically computed from weighted, non-expired evidence rows.
+
+### Phase 3: Gap Engine & Baseline Diagnostics
+**Goal**: Build deterministic gap calculation across current role, progression, and mandate lenses, paired with short blueprint-locked diagnostic quizzes.
+**Requirements**: `GAP-01`, `GAP-02`, `GAP-03`
+**Success Criteria**:
+1. Official sees itemized gaps with source lens (role/progression/mandate), target vs. effective level, and confidence.
+2. Low-confidence or expired skills trigger targeted diagnostic quiz recommendations.
+3. Submitting a diagnostic quiz appends weighted diagnostic evidence to the ledger and immediately refreshes gap scores.
+
+### Phase 4: Unified Catalog, iGOT Adapter & IDP Engine
+**Goal**: Create the unified iGOT/TPAC catalog, spec-compliant Sunbird/iGOT sync & webhook harness, PG reconciliation queue, and weekly-hour-budgeted IDP generator.
+**Requirements**: `CAT-01`, `CAT-02`, `CAT-03`, `CAT-04`, `CAT-05`
+**Success Criteria**:
+1. Catalog stores iGOT self-paced modules and NSSTA TPAC scheduled batches mapped to FRAC competencies via crosswalk.
+2. Idempotent sync/webhook endpoints and local test harness run through the PG job queue with auditable run history.
+3. IDP generator respects prerequisites and weekly hour budgets, explaining which gap each item addresses.
+4. Completing a mapped course/batch writes completion evidence back into the ledger, closing the loop.
+
+### Phase 5: Document Ingestion & Governed MCQ Assessment Engine
+**Goal**: Deliver async document ingestion into `pgvector`, provider-agnostic LLM + Zod pipeline, two-stage cited MCQ generation, SME review workflow, exam runner, and item telemetry.
+**Requirements**: `ASM-01`, `ASM-02`, `ASM-03`, `ASM-04`, `ASM-05`, `ASM-06`
+**Success Criteria**:
+1. Uploading PDF, DOCX, PPTX, or transcript files enqueues an async job that extracts text, tags provenance, and writes embeddings to `pgvector`.
+2. LLM adapter works via Google AI Studio free tier, OpenRouter free models, or Ollama with strict Zod JSON validation (plus deterministic mock fallback for tests).
+3. Two-stage MCQ generation produces Bloom's-tagged, citation-linked `DRAFT` items; Trainers transition items through `DRAFT` → `APPROVED` → `ACTIVE` → `RETIRED`.
+4. Learners take exams with distractor-level cited explanations; item telemetry computes difficulty and discrimination indices.
+
+### Phase 6: Scoped RAG Study Copilot & Role Dashboards
+**Goal**: Ship the citation-enforced RAG Study Copilot and full Learner, Trainer, and Admin operational dashboards with analytics, i18n, and WCAG 2.1 AA verification.
+**Requirements**: `COP-01`, `DSH-01`, `DSH-02`, `DSH-03`, `PLT-01` (polish)
+**Success Criteria**:
+1. Copilot retrieves only from `APPROVED` ingested chunks, attaches inline citations, and declines queries unsupported by retrieved context.
+2. Learner, Trainer, and Admin dashboards surface all required metrics including division/cadre competency heatmap, TPAC seat-demand forecasting, and pre/post training lift.
+3. Automated tests, build, typecheck, and `en`/Hindi + keyboard/a11y checks pass.
+
+## Progress
+
+| Phase | Plans Complete | Status |
+|-------|----------------|--------|
+| 1. Foundation, Identity, RBAC/ABAC & Audit Core | 0/TBD | Not started |
+| 2. FRAC Competency Ontology & Evidence Ledger | 0/TBD | Not started |
+| 3. Gap Engine & Baseline Diagnostics | 0/TBD | Not started |
+| 4. Unified Catalog, iGOT Adapter & IDP Engine | 0/TBD | Not started |
+| 5. Document Ingestion & Governed MCQ Assessment Engine | 0/TBD | Not started |
+| 6. Scoped RAG Study Copilot & Role Dashboards | 0/TBD | Not started |
+
+---
+*Last updated: 2026-12-19*

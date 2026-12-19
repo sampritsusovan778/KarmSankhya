@@ -1,0 +1,17 @@
+{
+  "project_name": "SankhyaKarm",
+  "repo_dir": "KarmSankhya",
+  "workflow": {
+    "mode": "standard",
+    "depth": "standard",
+    "auto_commit_docs": true
+  },
+  "stack": {
+    "framework": "nextjs-app-router",
+    "language": "typescript-strict",
+    "styling": "tailwind-css",
+    "database": "neon-postgres-pgvector",
+    "orm": "prisma",
+    "ai_providers": ["google-ai-studio", "openrouter", "ollama"]
+  }
+}
