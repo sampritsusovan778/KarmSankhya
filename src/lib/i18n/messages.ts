@@ -10,17 +10,21 @@ export interface Messages {
   welcome: string;
   navOverview: string;
   navCompetencies: string;
+  navGaps: string;
   navCatalog: string;
+  navIdp: string;
   navAssessments: string;
   navCopilot: string;
+  navAnalytics: string;
   navAudit: string;
+  navSync: string;
+  headingSyncConsole: string;
   skipToContent: string;
   languageLabel: string;
   division: string;
   cadre: string;
   role: string;
   demoAccountsTitle: string;
-  phaseBadge: string;
   auditEmpty: string;
   accessDenied: string;
   invalidCredentials: string;
@@ -38,17 +42,21 @@ export const MESSAGES: Record<Locale, Messages> = {
     welcome: "Welcome",
     navOverview: "Overview",
     navCompetencies: "Competencies",
-    navCatalog: "Catalog & IDP",
+    navGaps: "Gaps & Diagnostics",
+    navCatalog: "Catalog",
+    navIdp: "My IDP",
     navAssessments: "Assessments",
     navCopilot: "Study Copilot",
+    navAnalytics: "Analytics",
     navAudit: "Audit Trail",
+    navSync: "iGOT Sync",
+    headingSyncConsole: "iGOT Sync & Job Queue Console",
     skipToContent: "Skip to main content",
     languageLabel: "Language",
     division: "Division",
     cadre: "Cadre",
     role: "Role",
     demoAccountsTitle: "Seeded Demo Accounts",
-    phaseBadge: "Phase 1 Foundation",
     auditEmpty: "No audit events recorded yet.",
     accessDenied: "Access denied for your role or division scope.",
     invalidCredentials: "Invalid email or password.",
@@ -64,17 +72,21 @@ export const MESSAGES: Record<Locale, Messages> = {
     welcome: "स्वागत है",
     navOverview: "अवलोकन",
     navCompetencies: "दक्षताएँ",
-    navCatalog: "कैटलॉग और IDP",
+    navGaps: "अंतराल एवं निदान",
+    navCatalog: "कैटलॉग",
+    navIdp: "मेरी IDP",
     navAssessments: "मूल्यांकन",
     navCopilot: "अध्ययन कोपायलट",
+    navAnalytics: "विश्लेषण",
     navAudit: "ऑडिट ट्रेल",
+    navSync: "iGOT सिंक",
+    headingSyncConsole: "iGOT सिंक एवं जॉब कतार कंसोल",
     skipToContent: "मुख्य सामग्री पर जाएं",
     languageLabel: "भाषा",
     division: "प्रभाग",
     cadre: "कैडर",
     role: "भूमिका",
     demoAccountsTitle: "डेमो खाते",
-    phaseBadge: "चरण 1 आधार",
     auditEmpty: "अभी तक कोई ऑडिट घटना दर्ज नहीं हुई है।",
     accessDenied: "आपकी भूमिका या प्रभाग क्षेत्र के लिए पहुँच अस्वीकृत है।",
     invalidCredentials: "अमान्य ईमेल या पासवर्ड।",

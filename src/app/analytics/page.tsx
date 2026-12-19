@@ -66,11 +66,11 @@ export default async function AnalyticsPage() {
         </section>
 
         {trainer && (
-          <section className="space-y-3" aria-labelledby="trainer-heading">
+          <section className="space-y-4" aria-labelledby="trainer-heading">
             <h2 id="trainer-heading" className="text-lg font-semibold text-slate-900">
               Trainer Operations &amp; Question Bank Governance
             </h2>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <div className="rounded-lg border border-slate-200 bg-white p-4">
                 <h3 className="text-xs font-semibold uppercase text-slate-500">
                   Materials by Status
@@ -96,6 +96,89 @@ export default async function AnalyticsPage() {
                     </li>
                   ))}
                 </ul>
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-white p-4">
+                <h3 className="text-xs font-semibold uppercase text-slate-500">
+                  Item Telemetry Health
+                </h3>
+                <ul className="mt-2 space-y-1 text-xs">
+                  {Object.entries(trainer.telemetryHealthSummary).map(([label, count]) => (
+                    <li key={label} className="flex justify-between">
+                      <span className="font-mono">{label}</span>
+                      <span className="font-mono font-bold">{count}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+                  <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-600">
+                    <tr>
+                      <th scope="col" className="px-4 py-2.5">Ingestion Job</th>
+                      <th scope="col" className="px-4 py-2.5">Status</th>
+                      <th scope="col" className="px-4 py-2.5">Attempts</th>
+                      <th scope="col" className="px-4 py-2.5">Created</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {trainer.recentJobs.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className="px-4 py-4 text-center text-slate-500">
+                          No material ingestion jobs queued yet.
+                        </td>
+                      </tr>
+                    ) : (
+                      trainer.recentJobs.map((j) => (
+                        <tr key={j.id}>
+                          <td className="px-4 py-2 font-mono font-semibold">{j.jobType}</td>
+                          <td className="px-4 py-2 font-mono">{j.status}</td>
+                          <td className="px-4 py-2 font-mono">{j.attempts}</td>
+                          <td className="px-4 py-2 font-mono text-slate-600">
+                            {j.createdAt.slice(0, 10)}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+                  <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-600">
+                    <tr>
+                      <th scope="col" className="px-4 py-2.5">Cohort Weak Competency</th>
+                      <th scope="col" className="px-4 py-2.5">Attempts</th>
+                      <th scope="col" className="px-4 py-2.5">Avg Score</th>
+                      <th scope="col" className="px-4 py-2.5">Fail Rate</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {trainer.weakCompetencies.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className="px-4 py-4 text-center text-slate-500">
+                          No diagnostic attempts recorded yet.
+                        </td>
+                      </tr>
+                    ) : (
+                      trainer.weakCompetencies.map((wc) => (
+                        <tr key={wc.code}>
+                          <td className="px-4 py-2">
+                            <span className="font-mono font-semibold">{wc.code}</span> {wc.nameEn}
+                          </td>
+                          <td className="px-4 py-2 font-mono">{wc.attempts}</td>
+                          <td className="px-4 py-2 font-mono font-bold">{wc.avgScorePercent}%</td>
+                          <td className="px-4 py-2 font-mono text-red-800">
+                            {wc.failureRatePercent}%
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
               </div>
             </div>
           </section>

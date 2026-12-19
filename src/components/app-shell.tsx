@@ -17,16 +17,15 @@ export function AppShell({ user, locale, activePath, children }: AppShellProps) 
   const navItems = [
     { href: "/dashboard", label: m.navOverview, visible: true },
     { href: "/competencies", label: m.navCompetencies, visible: true },
-    { href: "/gaps", label: "Gaps & Diagnostics", visible: true },
-    { href: "/catalog", label: "Catalog", visible: true },
-    { href: "/idp", label: "My IDP", visible: true },
+    { href: "/gaps", label: m.navGaps, visible: true },
+    { href: "/catalog", label: m.navCatalog, visible: true },
+    { href: "/idp", label: m.navIdp, visible: true },
     { href: "/assessments", label: m.navAssessments, visible: true },
     { href: "/copilot", label: m.navCopilot, visible: true },
-    { href: "/analytics", label: "Analytics", visible: true },
+    { href: "/analytics", label: m.navAnalytics, visible: true },
+    { href: "/catalog/sync", label: m.navSync, visible: user.role === "ADMIN" },
     { href: "/audit", label: m.navAudit, visible: user.role === "ADMIN" },
   ].filter((item) => item.visible);
-
-  const upcomingItems: Array<{ label: string; phase: string }> = [];
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -86,16 +85,6 @@ export function AppShell({ user, locale, activePath, children }: AppShellProps) 
                 </Link>
               );
             })}
-            <span className="mx-1 h-4 w-px bg-slate-300" aria-hidden="true" />
-            {upcomingItems.map((item) => (
-              <span
-                key={item.label}
-                title={`Planned in ${item.phase}`}
-                className="whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium text-slate-400"
-              >
-                {item.label}
-              </span>
-            ))}
           </div>
         </nav>
       </header>

@@ -25,12 +25,22 @@ export default async function CatalogPage() {
               batches mapped to MoSPI FRAC competencies.
             </p>
           </div>
-          <Link
-            href="/idp"
-            className="rounded bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-950"
-          >
-            Open My IDP
-          </Link>
+          <div className="flex gap-2">
+            {session.role === "ADMIN" && (
+              <Link
+                href="/catalog/sync"
+                className="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100"
+              >
+                Sync &amp; Job Console
+              </Link>
+            )}
+            <Link
+              href="/idp"
+              className="rounded bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-950"
+            >
+              Open My IDP
+            </Link>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

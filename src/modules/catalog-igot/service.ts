@@ -549,10 +549,12 @@ export async function enqueueCatalogReconciliation(actor: ActorContext) {
 export async function listSyncHistory(actor: ActorContext) {
   await assertPermission(actor, "catalog:manage");
   const [runs, jobs] = await Promise.all([
-    db.syncRunLog.findMany({ take: 15, orderBy: { startedAt: "desc" } }),
+    db.syncRunLog.findMany({ take: 20, orderBy: { startedAt: "desc" } }),
     db.jobQueue.findMany({
-      where: { queueName: "catalog-reconciliation" },
-      take: 15,
+      where: {
+        queueName: { in: ["catalog-reconciliation", "material-ingestion"] },
+      },
+      take: 25,
       orderBy: { createdAt: "desc" },
     }),
   ]);

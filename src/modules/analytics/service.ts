@@ -5,6 +5,10 @@ import {
   getUserGapReport,
 } from "@/modules/competency";
 import {
+  computeItemTelemetry,
+  type ItemAttemptObservation,
+} from "@/modules/assessment-ai/domain";
+import {
   buildCompetencyHeatmap,
   computeTrainingLift,
   forecastTpacSeatDemand,
@@ -64,7 +68,7 @@ export async function getLearnerDashboardData(actor: ActorContext) {
 export async function getTrainerDashboardData(actor: ActorContext) {
   await assertPermission(actor, "analytics:trainer", { divisionId: actor.divisionId });
 
-  const [materials, questionsByStatus, jobs] = await Promise.all([
+  const [materials, questionsByStatus, jobs, diagAttempts, examAttempts] = await Promise.all([
     db.trainingMaterial.groupBy({
       by: ["status"],
       _count: { id: true },
@@ -79,7 +83,81 @@ export async function getTrainerDashboardData(actor: ActorContext) {
       take: 10,
       select: { id: true, jobType: true, status: true, attempts: true, createdAt: true },
     }),
+    db.diagnosticAttempt.findMany({
+      select: {
+        scorePercent: true,
+        competency: { select: { code: true, nameEn: true } },
+      },
+    }),
+    db.assessmentAttempt.findMany({
+      select: { scorePercent: true, responses: true },
+    }),
   ]);
+
+  // Cohort weak competencies aggregated across DiagnosticAttempt rows.
+  const weakBuckets = new Map<
+    string,
+    { code: string; nameEn: string; sumScore: number; count: number; failedCount: number }
+  >();
+  for (const d of diagAttempts) {
+    const key = d.competency.code;
+    const existing = weakBuckets.get(key);
+    const failed = d.scorePercent < 65 ? 1 : 0;
+    if (existing) {
+      existing.sumScore += d.scorePercent;
+      existing.count += 1;
+      existing.failedCount += failed;
+    } else {
+      weakBuckets.set(key, {
+        code: d.competency.code,
+        nameEn: d.competency.nameEn,
+        sumScore: d.scorePercent,
+        count: 1,
+        failedCount: failed,
+      });
+    }
+  }
+
+  const weakCompetencies = Array.from(weakBuckets.values())
+    .map((b) => ({
+      code: b.code,
+      nameEn: b.nameEn,
+      attempts: b.count,
+      avgScorePercent: Number((b.sumScore / b.count).toFixed(1)),
+      failureRatePercent: Number(((b.failedCount / b.count) * 100).toFixed(1)),
+    }))
+    .sort((a, b) => a.avgScorePercent - b.avgScorePercent);
+
+  // Item telemetry health counts computed via Classical Test Theory domain helper.
+  const observations: ItemAttemptObservation[] = [];
+  for (const attempt of examAttempts) {
+    if (!Array.isArray(attempt.responses)) continue;
+    for (const entry of attempt.responses) {
+      if (
+        entry !== null &&
+        typeof entry === "object" &&
+        "questionId" in entry &&
+        "isCorrect" in entry &&
+        typeof entry.questionId === "string" &&
+        typeof entry.isCorrect === "boolean"
+      ) {
+        observations.push({
+          questionId: entry.questionId,
+          isCorrect: entry.isCorrect,
+          totalScorePercent: attempt.scorePercent,
+        });
+      }
+    }
+  }
+
+  const telemetryItems = computeItemTelemetry(observations);
+  const telemetryHealthSummary = {
+    OPTIMAL: telemetryItems.filter((i) => i.healthLabel === "OPTIMAL").length,
+    TOO_HARD: telemetryItems.filter((i) => i.healthLabel === "TOO_HARD").length,
+    TOO_EASY: telemetryItems.filter((i) => i.healthLabel === "TOO_EASY").length,
+    LOW_DISCRIMINATION: telemetryItems.filter((i) => i.healthLabel === "LOW_DISCRIMINATION").length,
+    INSUFFICIENT_DATA: telemetryItems.filter((i) => i.healthLabel === "INSUFFICIENT_DATA").length,
+  };
 
   return {
     materialsByStatus: materials.map((m) => ({ status: m.status, count: m._count.id })),
@@ -88,6 +166,8 @@ export async function getTrainerDashboardData(actor: ActorContext) {
       ...j,
       createdAt: j.createdAt.toISOString(),
     })),
+    weakCompetencies,
+    telemetryHealthSummary,
   };
 }
 
