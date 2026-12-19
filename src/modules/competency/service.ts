@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
-import { assertPermission, type ActorContext } from "@/modules/identity";
+import { AuthError, assertPermission, type ActorContext } from "@/modules/identity";
 import {
   SOURCE_BASE_CONFIDENCE,
   SOURCE_WEIGHTS,
@@ -274,7 +274,9 @@ export async function upsertRoleBenchmark(
 }
 
 /**
- * Appends an immutable evidence entry to the Competency Evidence Ledger.
+ * Appends an immutable evidence entry to the Competency Evidence Ledger via API.
+ * Strictly blocks direct API writes for DIAGNOSTIC, COURSE_COMPLETION, and HRMS_BASELINE
+ * (those sources may only be written internally by their own domain services/webhooks).
  * MANUAL_OVERRIDE requires ADMIN; SUPERVISOR_ENDORSEMENT requires TRAINER or ADMIN.
  */
 export async function appendCompetencyEvidence(
@@ -288,6 +290,13 @@ export async function appendCompetencyEvidence(
     referenceId?: string;
   }
 ) {
+  if (input.source !== "MANUAL_OVERRIDE" && input.source !== "SUPERVISOR_ENDORSEMENT") {
+    throw new AuthError(
+      `Source "${input.source}" cannot be appended directly. Only MANUAL_OVERRIDE and SUPERVISOR_ENDORSEMENT are allowed via this endpoint.`,
+      403
+    );
+  }
+
   const subject = await db.user.findUnique({
     where: { id: input.userId },
     select: { id: true, divisionId: true, cadre: true },
@@ -301,14 +310,8 @@ export async function appendCompetencyEvidence(
       divisionId: subject.divisionId,
       cadre: subject.cadre,
     });
-  } else if (input.source === "SUPERVISOR_ENDORSEMENT") {
-    await assertPermission(actor, "assessment:review", {
-      divisionId: subject.divisionId,
-      cadre: subject.cadre,
-    });
   } else {
-    await assertPermission(actor, "competency:read", {
-      ownerId: subject.id,
+    await assertPermission(actor, "assessment:review", {
       divisionId: subject.divisionId,
       cadre: subject.cadre,
     });

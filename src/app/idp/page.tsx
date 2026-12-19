@@ -35,7 +35,10 @@ export default async function IdpPage() {
           </Link>
         </div>
 
-        <IdpPanel initialPlan={plan} />
+        <IdpPanel
+          initialPlan={plan}
+          canVerifyCompletion={session.role === "TRAINER" || session.role === "ADMIN"}
+        />
       </div>
     </AppShell>
   );

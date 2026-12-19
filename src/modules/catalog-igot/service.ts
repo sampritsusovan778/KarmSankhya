@@ -235,14 +235,27 @@ export async function generateAndSaveIdp(
 }
 
 /**
- * Closed-loop completion: marks course/IDP item COMPLETED and appends
- * COURSE_COMPLETION evidence for every mapped competency inside a single transaction.
+ * Closed-loop completion (TRAINER/ADMIN verification only — OFFICIAL learners cannot self-attest).
+ * Marks course/IDP item COMPLETED and appends COURSE_COMPLETION evidence for every mapped
+ * competency inside a single Prisma transaction.
  */
 export async function completeCatalogCourse(
   actor: ActorContext,
-  input: { catalogItemId: string; idpItemId?: string }
+  input: { catalogItemId: string; idpItemId?: string; targetUserId?: string }
 ) {
-  await assertPermission(actor, "catalog:read", { ownerId: actor.id });
+  const subjectId = input.targetUserId ?? actor.id;
+  const subject = await db.user.findUnique({
+    where: { id: subjectId },
+    select: { id: true, divisionId: true, cadre: true },
+  });
+  if (!subject) {
+    throw new Error("Target official not found.");
+  }
+
+  await assertPermission(actor, "assessment:review", {
+    divisionId: subject.divisionId,
+    cadre: subject.cadre,
+  });
 
   return db.$transaction(async (tx) => {
     const course = await tx.catalogItem.findUnique({
@@ -263,14 +276,15 @@ export async function completeCatalogCourse(
     for (const mapping of course.mappings) {
       const ev = await tx.competencyEvidence.create({
         data: {
-          userId: actor.id,
+          userId: subject.id,
           competencyId: mapping.competencyId,
           source: "COURSE_COMPLETION",
           level: mapping.grantsLevel,
           weight: SOURCE_WEIGHTS.COURSE_COMPLETION,
           confidence: SOURCE_BASE_CONFIDENCE.COURSE_COMPLETION,
+          verifiedById: actor.id,
           referenceId: course.externalId,
-          notes: `Completed ${course.source}: ${course.titleEn} (${course.externalId})`,
+          notes: `Verified completion (${course.source}): ${course.titleEn} (${course.externalId})`,
           observedAt: now,
           expiresAt: computeExpiryDate(now, mapping.competency.validityMonths),
         },
@@ -281,7 +295,7 @@ export async function completeCatalogCourse(
     await tx.courseEnrollment.upsert({
       where: {
         userId_catalogItemId: {
-          userId: actor.id,
+          userId: subject.id,
           catalogItemId: course.id,
         },
       },
@@ -292,7 +306,7 @@ export async function completeCatalogCourse(
         evidenceId: createdEvidenceIds[0] ?? null,
       },
       create: {
-        userId: actor.id,
+        userId: subject.id,
         catalogItemId: course.id,
         status: "COMPLETED",
         progressPct: 100,
@@ -303,12 +317,12 @@ export async function completeCatalogCourse(
 
     if (input.idpItemId) {
       await tx.idpItem.updateMany({
-        where: { id: input.idpItemId, idpPlan: { userId: actor.id } },
+        where: { id: input.idpItemId, idpPlan: { userId: subject.id } },
         data: { status: "COMPLETED", completedAt: now },
       });
     } else {
       await tx.idpItem.updateMany({
-        where: { catalogItemId: course.id, idpPlan: { userId: actor.id } },
+        where: { catalogItemId: course.id, idpPlan: { userId: subject.id } },
         data: { status: "COMPLETED", completedAt: now },
       });
     }
@@ -321,10 +335,10 @@ export async function completeCatalogCourse(
         action: "ASSESSMENT_SUBMITTED",
         entityType: "CourseEnrollment",
         entityId: course.externalId,
-        divisionId: actor.divisionId,
-        cadre: actor.cadre,
-        reason: `Completed ${course.externalId}; appended ${createdEvidenceIds.length} COURSE_COMPLETION ledger entries.`,
-        metadata: { externalId: course.externalId, evidenceIds: createdEvidenceIds },
+        divisionId: subject.divisionId,
+        cadre: subject.cadre,
+        reason: `Verified completion of ${course.externalId} for user ${subject.id}; appended ${createdEvidenceIds.length} COURSE_COMPLETION ledger entries.`,
+        metadata: { externalId: course.externalId, targetUserId: subject.id, evidenceIds: createdEvidenceIds },
       },
     });
 
@@ -351,6 +365,84 @@ export async function ingestIgotWebhookEvent(event: SunbirdCatalogEvent) {
   return db.$transaction(async (tx) => {
     const competencies = await tx.competency.findMany({ select: { id: true, code: true } });
     const compByCode = new Map(competencies.map((c) => [c.code, c.id]));
+
+    if (event.eventType === "COURSE_COMPLETED" && event.completions?.length) {
+      let processed = 0;
+      for (const compEvt of event.completions) {
+        const user = await tx.user.findUnique({ where: { employeeCode: compEvt.employeeCode } });
+        const course = await tx.catalogItem.findUnique({
+          where: { externalId: compEvt.externalId },
+          include: {
+            mappings: {
+              include: { competency: { select: { id: true, validityMonths: true } } },
+            },
+          },
+        });
+        if (!user || !course) continue;
+
+        const completedAt = compEvt.completedAt ? new Date(compEvt.completedAt) : new Date();
+        let firstEvidenceId: string | null = null;
+        for (const mapping of course.mappings) {
+          const ev = await tx.competencyEvidence.create({
+            data: {
+              userId: user.id,
+              competencyId: mapping.competencyId,
+              source: "COURSE_COMPLETION",
+              level: mapping.grantsLevel,
+              weight: SOURCE_WEIGHTS.COURSE_COMPLETION,
+              confidence: SOURCE_BASE_CONFIDENCE.COURSE_COMPLETION,
+              referenceId: `${event.idempotencyKey}:${course.externalId}`,
+              notes: `iGOT webhook completion: ${course.titleEn} (${course.externalId})`,
+              observedAt: completedAt,
+              expiresAt: computeExpiryDate(completedAt, mapping.competency.validityMonths),
+            },
+          });
+          if (!firstEvidenceId) firstEvidenceId = ev.id;
+        }
+
+        await tx.courseEnrollment.upsert({
+          where: { userId_catalogItemId: { userId: user.id, catalogItemId: course.id } },
+          update: { status: "COMPLETED", progressPct: 100, completedAt, evidenceId: firstEvidenceId },
+          create: {
+            userId: user.id,
+            catalogItemId: course.id,
+            status: "COMPLETED",
+            progressPct: 100,
+            completedAt,
+            evidenceId: firstEvidenceId,
+          },
+        });
+
+        await tx.idpItem.updateMany({
+          where: { catalogItemId: course.id, idpPlan: { userId: user.id } },
+          data: { status: "COMPLETED", completedAt },
+        });
+        await tx.auditLog.create({
+          data: {
+            actorEmail: `webhook:${event.source}`,
+            action: "ASSESSMENT_SUBMITTED",
+            entityType: "CourseEnrollment",
+            entityId: course.externalId,
+            divisionId: user.divisionId,
+            cadre: user.cadre,
+            reason: `Webhook COURSE_COMPLETED for ${user.employeeCode} (${course.externalId})`,
+          },
+        });
+        processed += 1;
+      }
+
+      const log = await tx.syncRunLog.create({
+        data: {
+          source: event.source,
+          idempotencyKey: event.idempotencyKey,
+          status: "COMPLETED",
+          itemsReceived: event.completions.length,
+          itemsUpserted: processed,
+          completedAt: new Date(),
+        },
+      });
+      return { deduplicated: false, runLogId: log.id, itemsUpserted: processed };
+    }
 
     let itemsUpserted = 0;
     for (const item of event.items) {

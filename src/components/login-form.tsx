@@ -11,10 +11,16 @@ const DEMO_ACCOUNTS = [
   { role: "ADMIN", email: "vikram.sharma@diid.gov.in", scope: "DIID / ISS" },
 ];
 
-export function LoginForm({ messages }: { messages: Messages }) {
+export function LoginForm({
+  messages,
+  showDemoAccounts,
+}: {
+  messages: Messages;
+  showDemoAccounts: boolean;
+}) {
   const router = useRouter();
-  const [email, setEmail] = useState("vikram.sharma@diid.gov.in");
-  const [password, setPassword] = useState("Sankhya@2026");
+  const [email, setEmail] = useState(showDemoAccounts ? "vikram.sharma@diid.gov.in" : "");
+  const [password, setPassword] = useState(showDemoAccounts ? "Sankhya@2026" : "");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -32,7 +38,7 @@ export function LoginForm({ messages }: { messages: Messages }) {
         setError(messages.invalidCredentials);
         return;
       }
-      router.push("/");
+      router.push("/dashboard");
       router.refresh();
     } catch {
       setError(messages.invalidCredentials);
@@ -91,33 +97,35 @@ export function LoginForm({ messages }: { messages: Messages }) {
         </button>
       </form>
 
-      <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-          {messages.demoAccountsTitle}
-        </p>
-        <p className="mt-1 text-xs text-slate-600">
-          Password: <code className="rounded bg-white px-1 py-0.5 font-mono text-slate-900">Sankhya@2026</code>
-        </p>
-        <ul className="mt-2 space-y-1.5">
-          {DEMO_ACCOUNTS.map((acct) => (
-            <li key={acct.email}>
-              <button
-                type="button"
-                onClick={() => {
-                  setEmail(acct.email);
-                  setPassword("Sankhya@2026");
-                }}
-                className="flex w-full items-center justify-between rounded border border-slate-200 bg-white px-2.5 py-1.5 text-left text-xs hover:border-blue-700"
-              >
-                <span className="font-medium text-slate-900">{acct.email}</span>
-                <span className="rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-700">
-                  {acct.role} · {acct.scope}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
+      {showDemoAccounts && (
+        <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+            {messages.demoAccountsTitle}
+          </p>
+          <p className="mt-1 text-xs text-slate-600">
+            Password: <code className="rounded bg-white px-1 py-0.5 font-mono text-slate-900">Sankhya@2026</code>
+          </p>
+          <ul className="mt-2 space-y-1.5">
+            {DEMO_ACCOUNTS.map((acct) => (
+              <li key={acct.email}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEmail(acct.email);
+                    setPassword("Sankhya@2026");
+                  }}
+                  className="flex w-full items-center justify-between rounded border border-slate-200 bg-white px-2.5 py-1.5 text-left text-xs hover:border-blue-700"
+                >
+                  <span className="font-medium text-slate-900">{acct.email}</span>
+                  <span className="rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-700">
+                    {acct.role} · {acct.scope}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

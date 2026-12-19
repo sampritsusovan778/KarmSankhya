@@ -29,7 +29,13 @@ interface IdpPlanView {
   items: IdpItemView[];
 }
 
-export function IdpPanel({ initialPlan }: { initialPlan: IdpPlanView | null }) {
+export function IdpPanel({
+  initialPlan,
+  canVerifyCompletion,
+}: {
+  initialPlan: IdpPlanView | null;
+  canVerifyCompletion: boolean;
+}) {
   const router = useRouter();
   const [weeklyHourBudget, setWeeklyHourBudget] = useState(
     initialPlan?.weeklyHourBudget ?? 4
@@ -217,15 +223,19 @@ export function IdpPanel({ initialPlan }: { initialPlan: IdpPlanView | null }) {
                         <span className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-900">
                           COMPLETED
                         </span>
-                      ) : (
+                      ) : canVerifyCompletion ? (
                         <button
                           type="button"
                           disabled={completingId === item.id}
                           onClick={() => markComplete(item)}
                           className="rounded border border-blue-800 bg-white px-2.5 py-1 text-xs font-semibold text-blue-900 hover:bg-blue-50 disabled:opacity-60"
                         >
-                          {completingId === item.id ? "Saving..." : "Mark Complete"}
+                          {completingId === item.id ? "Saving..." : "Verify Complete"}
                         </button>
+                      ) : (
+                        <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                          {item.status} (webhook/SME verified)
+                        </span>
                       )}
                     </td>
                   </tr>

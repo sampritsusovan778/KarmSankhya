@@ -217,8 +217,17 @@ export function generateConstraintAwareIdp(
  */
 export const sunbirdCatalogEventSchema = z.object({
   idempotencyKey: z.string().trim().min(4).max(128),
-  eventType: z.enum(["COURSE_UPSERT", "BATCH_UPSERT"]),
+  eventType: z.enum(["COURSE_UPSERT", "BATCH_UPSERT", "COURSE_COMPLETED"]),
   source: z.enum(["IGOT_KARMAYOGI", "NSSTA_TPAC"]).default("IGOT_KARMAYOGI"),
+  completions: z
+    .array(
+      z.object({
+        employeeCode: z.string().trim().min(3).max(64),
+        externalId: z.string().trim().min(2).max(64),
+        completedAt: z.string().datetime().optional(),
+      })
+    )
+    .optional(),
   items: z
     .array(
       z.object({
@@ -242,7 +251,7 @@ export const sunbirdCatalogEventSchema = z.object({
           .default([]),
       })
     )
-    .min(1),
+    .default([]),
 });
 
 export type SunbirdCatalogEvent = z.infer<typeof sunbirdCatalogEventSchema>;
@@ -255,4 +264,5 @@ export const idpGenerateRequestSchema = z.object({
 export const courseCompleteSchema = z.object({
   catalogItemId: z.string().min(1),
   idpItemId: z.string().min(1).optional(),
+  targetUserId: z.string().min(1).optional(),
 });

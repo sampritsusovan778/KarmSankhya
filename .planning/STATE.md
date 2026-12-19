@@ -5,14 +5,14 @@
 See: `.planning/PROJECT.md` (updated 2026-12-19)
 
 **Core value:** A closed-loop operational system where an official's verified competency ledger drives constraint-aware training plans, uploaded training materials produce SME-reviewed, citation-linked MCQ assessments, and completed learning automatically updates workforce readiness analytics.
-**Current focus:** All 6 v1 phases complete
+**Current focus:** Phase 8 — Real Binary Parsing & Trainer Material-to-MCQ UI
 
 ## Current Position
 
-Phase: 6 of 6 (Scoped RAG Study Copilot & Role Dashboards)
-Plan: Complete
-Status: SankhyaKarm v1 complete — ready for staging/Vercel deployment and live LLM key wiring
-Last activity: 2026-12-19 — Phase 6 scoped RAG Copilot and role dashboards completed
+Phase: 8 of 11 (Production Hardening & Gap-Closure Milestone)
+Plan: Ready
+Status: Phase 7 complete; ready to start Phase 8
+Last activity: 2026-12-19 — Phase 7 landing/dashboard split, security patch, and webhook simulator completed
 
 Progress: [██████████] 100%
 

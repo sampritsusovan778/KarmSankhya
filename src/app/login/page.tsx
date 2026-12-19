@@ -8,11 +8,12 @@ import { LoginForm } from "@/components/login-form";
 export default async function LoginPage() {
   const session = await getCurrentSession();
   if (session) {
-    redirect("/");
+    redirect("/dashboard");
   }
 
   const locale = await getActiveLocale();
   const m = MESSAGES[locale];
+  const showDemoAccounts = process.env.NODE_ENV !== "production";
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50">
@@ -33,7 +34,7 @@ export default async function LoginPage() {
 
         <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
           <p className="mb-5 text-sm leading-relaxed text-slate-700">{m.tagline}</p>
-          <LoginForm messages={m} />
+          <LoginForm messages={m} showDemoAccounts={showDemoAccounts} />
           <p className="mt-5 border-t border-slate-100 pt-3 text-xs text-slate-500">
             {m.authBoundaryNote}
           </p>

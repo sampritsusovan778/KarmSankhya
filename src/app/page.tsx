@@ -1,155 +1,217 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { ShieldCheck, Layers, Database, FileText, Sparkles, BarChart3 } from "lucide-react";
+import { ShieldCheck, Layers, BookOpenCheck, FileCheck2 } from "lucide-react";
 import { getCurrentSession } from "@/lib/auth/session";
-import { MESSAGES } from "@/lib/i18n/messages";
 import { getActiveLocale } from "@/lib/i18n/server";
-import { AppShell } from "@/components/app-shell";
+import { LanguageToggle } from "@/components/language-toggle";
 
-const MODULES = [
+const PILLARS_EN = [
   {
-    name: "Identity, RBAC/ABAC & Audit",
-    path: "src/modules/identity",
-    phase: "Phase 1 — Active",
-    status: "active",
-    icon: ShieldCheck,
-    summary: "OIDC/SAML-ready local auth, division/cadre-scoped RBAC/ABAC, and immutable audit trail.",
-  },
-  {
-    name: "FRAC Competency & Evidence Ledger",
-    path: "src/modules/competency",
-    phase: "Phase 2 — Active",
-    status: "active",
     icon: Layers,
-    summary: "4-domain MoSPI ontology, L1–L5 rubrics, HRMS CSV/JSON import, weighted ledger, gap engine.",
+    title: "4-Domain FRAC Competency Framework",
+    body: "Structured L1–L5 rubrics across Statistical, Technical, Digital Governance, and Behavioural/Managerial domains with role, divisional mandate, and progression benchmarks.",
   },
   {
-    name: "Unified Catalog, iGOT Adapter & IDP",
-    path: "src/modules/catalog-igot",
-    phase: "Phase 4 — Active",
-    status: "active",
-    icon: Database,
-    summary: "Normalized iGOT & NSSTA TPAC registry, idempotent sync/webhook harness, IDP generator.",
+    icon: BookOpenCheck,
+    title: "iGOT Karmayogi & NSSTA TPAC Pathways",
+    body: "Normalized learning registry with prerequisite DAG validation and weekly-hour-budgeted Individual Development Plans tied to verified skill gaps.",
   },
   {
-    name: "Ingestion & Governed MCQ Engine",
-    path: "src/modules/assessment-ai",
-    phase: "Phase 5 — Active",
-    status: "active",
-    icon: FileText,
-    summary: "PDF/DOCX/PPTX/transcript parser into pgvector, two-stage cited MCQ generation & SME review.",
+    icon: FileCheck2,
+    title: "SME-Governed, Citation-Linked Assessments",
+    body: "Two-stage question generation strictly enters as DRAFT with chunk provenance. Only human-reviewed ACTIVE items appear in live learner exams.",
   },
   {
-    name: "Scoped RAG Study Copilot",
-    path: "src/modules/copilot",
-    phase: "Phase 6 — Active",
-    status: "active",
-    icon: Sparkles,
-    summary: "Citation-enforced Q&A bound strictly to APPROVED ingested training materials.",
+    icon: ShieldCheck,
+    title: "Append-Only Evidence Ledger & Audit Trail",
+    body: "Source-weighted evidence entries with validity windows and division/cadre-scoped RBAC/ABAC backed by transactional audit logging.",
   },
-  {
-    name: "Workforce Readiness Analytics",
-    path: "src/modules/analytics",
-    phase: "Phase 6 — Active",
-    status: "active",
-    icon: BarChart3,
-    summary: "Learner, Trainer, and Admin dashboards with heatmap, TPAC seat demand, and lift metrics.",
-  },
-] as const;
+];
 
-export default async function HomePage() {
+const PILLARS_HI = [
+  {
+    icon: Layers,
+    title: "4-क्षेत्रीय FRAC दक्षता ढाँचा",
+    body: "सांख्यिकीय, तकनीकी, डिजिटल शासन और व्यवहार/प्रबंधकीय क्षेत्रों में L1–L5 रूब्रिक एवं भूमिका-आधारित मानक।",
+  },
+  {
+    icon: BookOpenCheck,
+    title: "iGOT कर्मयोगी और NSSTA TPAC मार्ग",
+    body: "पूर्व-आवश्यकता DAG सत्यापन और साप्ताहिक समय बजट के साथ सत्यापित कौशल अंतराल से जुड़ी व्यक्तिगत विकास योजनाएँ।",
+  },
+  {
+    icon: FileCheck2,
+    title: "SME-नियंत्रित, उद्धरण-आधारित मूल्यांकन",
+    body: "AI-जनित प्रश्न हमेशा स्रोत अंश के साथ DRAFT के रूप में सहेजे जाते हैं। केवल समीक्षित ACTIVE प्रश्न ही परीक्षा में आते हैं।",
+  },
+  {
+    icon: ShieldCheck,
+    title: "अपरिवर्तनीय साक्ष्य बही एवं ऑडिट ट्रेल",
+    body: "वैधता अवधि सहित स्रोत-भारित साक्ष्य और प्रभाग/कैडर-आधारित RBAC/ABAC नियंत्रण एवं लेन-देन ऑडिट लॉग।",
+  },
+];
+
+export default async function LandingPage() {
   const session = await getCurrentSession();
-  if (!session) {
-    redirect("/login");
-  }
-
-  const locale = await getActiveLocale(session.preferredLang);
-  const m = MESSAGES[locale];
+  const locale = await getActiveLocale(session?.preferredLang);
+  const isHi = locale === "hi";
+  const pillars = isHi ? PILLARS_HI : PILLARS_EN;
 
   return (
-    <AppShell user={session} locale={locale} activePath="/">
-      <div className="space-y-8">
-        <section className="rounded-xl border border-slate-200 bg-white p-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <span className="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-900">
-                {m.phaseBadge}
-              </span>
-              <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
-                {m.welcome}, {locale === "hi" && session.fullNameHi ? session.fullNameHi : session.fullName}
-              </h1>
-              <p className="mt-1 text-sm text-slate-600">{m.tagline}</p>
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-blue-900 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+      >
+        {isHi ? "मुख्य सामग्री पर जाएं" : "Skip to main content"}
+      </a>
+
+      <div
+        className="h-1 w-full bg-gradient-to-r from-amber-600 via-white to-emerald-700"
+        aria-hidden="true"
+      />
+
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
+          <div className="flex items-center gap-3">
+            <div
+              className="flex h-10 w-10 items-center justify-center rounded-md bg-blue-900 text-sm font-bold text-white"
+              aria-hidden="true"
+            >
+              SK
             </div>
-            {session.role === "ADMIN" && (
-              <Link
-                href="/audit"
-                className="rounded-md bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-950"
-              >
-                {m.navAudit}
-              </Link>
-            )}
+            <div>
+              <p className="text-lg font-bold tracking-tight text-slate-900">
+                {isHi ? "संख्याकर्म" : "SankhyaKarm"}
+              </p>
+              <p className="text-xs font-medium text-slate-600">MoSPI · DIID · NSSTA</p>
+            </div>
           </div>
 
-          <dl className="mt-6 grid grid-cols-1 gap-4 border-t border-slate-100 pt-5 sm:grid-cols-3">
-            <div className="rounded-lg bg-slate-50 p-3">
-              <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{m.role}</dt>
-              <dd className="mt-1 text-sm font-semibold text-slate-900">{session.role}</dd>
-            </div>
-            <div className="rounded-lg bg-slate-50 p-3">
-              <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{m.division}</dt>
-              <dd className="mt-1 text-sm font-semibold text-slate-900">
-                {locale === "hi" ? session.divisionNameHi : session.divisionNameEn} ({session.divisionCode})
-              </dd>
-            </div>
-            <div className="rounded-lg bg-slate-50 p-3">
-              <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{m.cadre}</dt>
-              <dd className="mt-1 text-sm font-semibold text-slate-900">
-                {session.cadre} · {session.designation}
-              </dd>
-            </div>
-          </dl>
+          <div className="flex items-center gap-3">
+            <LanguageToggle locale={locale} label={isHi ? "भाषा" : "Language"} />
+            <Link
+              href={session ? "/dashboard" : "/login"}
+              className="rounded-md bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-950"
+            >
+              {session
+                ? isHi
+                  ? "डैशबोर्ड पर जाएं"
+                  : "Go to Dashboard"
+                : isHi
+                  ? "साइन इन करें"
+                  : "Sign In"}
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <main id="main-content" className="mx-auto max-w-6xl space-y-12 px-4 py-12 sm:px-6">
+        <section className="rounded-xl border border-slate-200 bg-white p-8">
+          <p className="text-xs font-semibold uppercase tracking-wider text-blue-900">
+            {isHi
+              ? "भारत की आधिकारिक सांख्यिकी प्रणाली"
+              : "India's Official Statistical System"}
+          </p>
+          <h1 className="mt-2 max-w-3xl text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+            {isHi
+              ? "कौशल बुद्धिमत्ता एवं दक्षता प्रबंधन मंच"
+              : "Skill Intelligence & Competency Management Platform"}
+          </h1>
+          <p className="mt-4 max-w-3xl text-base leading-relaxed text-slate-700">
+            {isHi
+              ? "सांख्यिकी और कार्यक्रम कार्यान्वयन मंत्रालय (MoSPI), DIID और NSSTA के अधिकारियों, प्रशिक्षकों और प्रशासकों के लिए एक संरचित FRAC-आधारित क्षमता निर्माण प्रणाली।"
+              : "A closed-loop operational platform for MoSPI, DIID, and NSSTA officials, trainers, and administrators—connecting verified competency ledgers, constraint-aware iGOT Karmayogi and NSSTA TPAC pathways, and SME-governed assessments."}
+          </p>
+
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link
+              href={session ? "/dashboard" : "/login"}
+              className="rounded-md bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-950"
+            >
+              {session
+                ? isHi
+                  ? "कार्यक्षेत्र खोलें"
+                  : "Open Workspace"
+                : isHi
+                  ? "आधिकारिक साइन इन"
+                  : "Official Sign In"}
+            </Link>
+            <a
+              href="#framework"
+              className="rounded-md border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-100"
+            >
+              {isHi ? "ढाँचा देखें" : "Explore Framework"}
+            </a>
+          </div>
         </section>
 
-        <section aria-labelledby="architecture-heading">
-          <h2 id="architecture-heading" className="mb-4 text-lg font-semibold text-slate-900">
-            Modular Monolith Roadmap
+        <section id="framework" aria-labelledby="pillars-heading" className="space-y-4">
+          <h2 id="pillars-heading" className="text-xl font-bold text-slate-900">
+            {isHi ? "प्रमुख क्षमता स्तंभ" : "Core Operational Pillars"}
           </h2>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {MODULES.map((mod) => {
-              const Icon = mod.icon;
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {pillars.map((p) => {
+              const Icon = p.icon;
               return (
-                <article
-                  key={mod.path}
-                  className={`rounded-xl border p-5 ${
-                    mod.status === "active"
-                      ? "border-blue-300 bg-white"
-                      : "border-slate-200 bg-white/80"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <Icon
-                      className={`h-5 w-5 ${mod.status === "active" ? "text-blue-900" : "text-slate-400"}`}
-                      aria-hidden="true"
-                    />
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                        mod.status === "active"
-                          ? "bg-emerald-50 text-emerald-800"
-                          : "bg-slate-100 text-slate-600"
-                      }`}
-                    >
-                      {mod.phase}
-                    </span>
-                  </div>
-                  <h3 className="mt-3 text-sm font-bold text-slate-900">{mod.name}</h3>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-600">{mod.summary}</p>
-                  <p className="mt-3 font-mono text-[11px] text-slate-500">{mod.path}</p>
+                <article key={p.title} className="rounded-lg border border-slate-200 bg-white p-6">
+                  <Icon className="h-5 w-5 text-blue-900" aria-hidden="true" />
+                  <h3 className="mt-3 text-base font-bold text-slate-900">{p.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600">{p.body}</p>
                 </article>
               );
             })}
           </div>
         </section>
-      </div>
-    </AppShell>
+
+        <section className="rounded-lg border border-slate-200 bg-white p-6">
+          <h2 className="text-base font-bold text-slate-900">
+            {isHi ? "भूमिका-आधारित कार्यप्रवाह" : "Role-Scoped Access Boundaries"}
+          </h2>
+          <dl className="mt-4 grid grid-cols-1 gap-4 text-sm sm:grid-cols-3">
+            <div className="rounded border border-slate-200 bg-slate-50 p-4">
+              <dt className="font-bold text-slate-900">
+                {isHi ? "अधिकारी / शिक्षार्थी" : "Official / Learner"}
+              </dt>
+              <dd className="mt-1 text-slate-600">
+                {isHi
+                  ? "दक्षता मैट्रिक्स, कौशल अंतराल, निदान प्रश्नोत्तरी, IDP और अध्ययन कोपायलट।"
+                  : "Competency matrix, skill gaps, diagnostic quizzes, IDP pathways, and grounded study copilot."}
+              </dd>
+            </div>
+            <div className="rounded border border-slate-200 bg-slate-50 p-4">
+              <dt className="font-bold text-slate-900">
+                {isHi ? "NSSTA प्रशिक्षक / SME" : "NSSTA Trainer / SME"}
+              </dt>
+              <dd className="mt-1 text-slate-600">
+                {isHi
+                  ? "प्रशिक्षण सामग्री अपलोड, प्रश्न बैंक समीक्षा, आइटम टेलीमेट्री और बैच समन्वय।"
+                  : "Material ingestion, SME question bank governance, item telemetry, and endorsement workflows."}
+              </dd>
+            </div>
+            <div className="rounded border border-slate-200 bg-slate-50 p-4">
+              <dt className="font-bold text-slate-900">
+                {isHi ? "प्रभाग / DIID प्रशासक" : "Division / DIID Admin"}
+              </dt>
+              <dd className="mt-1 text-slate-600">
+                {isHi
+                  ? "भूमिका मानक, HRMS आयात, iGOT सिंक, दक्षता हीटमैप और ऑडिट ट्रेल।"
+                  : "Role benchmarks, HRMS imports, iGOT reconciliation, readiness heatmaps, and immutable audit logs."}
+              </dd>
+            </div>
+          </dl>
+        </section>
+      </main>
+
+      <footer className="border-t border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-slate-600 sm:px-6">
+          <p>
+            {isHi
+              ? "संख्याकर्म · सांख्यिकी और कार्यक्रम कार्यान्वयन मंत्रालय (MoSPI)"
+              : "SankhyaKarm · Ministry of Statistics and Programme Implementation (MoSPI)"}
+          </p>
+          <p>WCAG 2.1 AA · EN / हिन्दी</p>
+        </div>
+      </footer>
+    </div>
   );
 }

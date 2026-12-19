@@ -15,7 +15,7 @@ export function AppShell({ user, locale, activePath, children }: AppShellProps) 
   const m = MESSAGES[locale];
 
   const navItems = [
-    { href: "/", label: m.navOverview, visible: true },
+    { href: "/dashboard", label: m.navOverview, visible: true },
     { href: "/competencies", label: m.navCompetencies, visible: true },
     { href: "/gaps", label: "Gaps & Diagnostics", visible: true },
     { href: "/catalog", label: "Catalog", visible: true },
@@ -46,7 +46,7 @@ export function AppShell({ user, locale, activePath, children }: AppShellProps) 
               SK
             </div>
             <div>
-              <Link href="/" className="text-base font-bold tracking-tight text-slate-900">
+              <Link href="/dashboard" className="text-base font-bold tracking-tight text-slate-900">
                 {m.appName}
               </Link>
               <p className="text-xs text-slate-600">MoSPI · DIID · NSSTA</p>
