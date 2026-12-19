@@ -1,6 +1,14 @@
+import { parseOffice } from "officeparser";
 import type { ProvenanceChunk, SupportedSourceType } from "./types";
 
 const TARGET_CHUNK_CHARS = 700;
+
+export class DocumentParseError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "DocumentParseError";
+  }
+}
 
 function estimateTokens(text: string): number {
   return Math.max(1, Math.ceil(text.length / 4));
@@ -47,7 +55,7 @@ function splitIntoParagraphChunks(
 
 /**
  * Extracts provenance-tagged chunks from uploaded transcript/text content.
- * Supports `[MM:SS]` timestamp markers for transcripts and `---PAGE N---` / `---SLIDE N---` delimiters.
+ * Supports `[MM:SS]` timestamp markers for transcripts and page/slide indices.
  */
 export function parseTextMaterial(
   rawText: string,
@@ -72,6 +80,63 @@ export function parseTextMaterial(
   return splitIntoParagraphChunks(rawText, sourceType, (idx) => ({
     pageNumber: idx + 1,
   }));
+}
+
+function extractTextFromOfficeResult(result: unknown): string {
+  if (typeof result === "string") return result;
+  if (result !== null && typeof result === "object" && "toText" in result) {
+    const toTextFn = result.toText;
+    if (typeof toTextFn === "function") {
+      const text = toTextFn.call(result);
+      if (typeof text === "string") return text;
+    }
+  }
+  return "";
+}
+
+/**
+ * Real binary document parser supporting PDF, DOCX, PPTX (via officeparser)
+ * and UTF-8 TXT/VTT transcripts. Fails explicitly on unsupported formats or empty text.
+ */
+export async function parseDocumentBuffer(
+  buffer: Buffer,
+  fileName: string,
+  sourceType: SupportedSourceType
+): Promise<ProvenanceChunk[]> {
+  if (buffer.byteLength === 0) {
+    throw new DocumentParseError(`Uploaded file "${fileName}" is empty.`);
+  }
+
+  const lower = fileName.toLowerCase();
+  const isTranscript =
+    sourceType === "TRANSCRIPT" || lower.endsWith(".txt") || lower.endsWith(".vtt");
+
+  let extractedText = "";
+  if (isTranscript) {
+    extractedText = buffer.toString("utf8");
+  } else if (lower.endsWith(".pdf") || lower.endsWith(".docx") || lower.endsWith(".pptx")) {
+    const raw = await parseOffice(buffer);
+    extractedText = extractTextFromOfficeResult(raw);
+  } else {
+    throw new DocumentParseError(
+      `Unsupported file format for "${fileName}". Upload .pdf, .docx, .pptx, .txt, or .vtt.`
+    );
+  }
+
+  if (extractedText.trim().length < 20) {
+    throw new DocumentParseError(
+      `No sufficient readable text could be extracted from "${fileName}".`
+    );
+  }
+
+  const chunks = parseTextMaterial(extractedText, sourceType);
+  if (chunks.length === 0) {
+    throw new DocumentParseError(
+      `Failed to segment extracted text from "${fileName}" into provenance chunks.`
+    );
+  }
+
+  return chunks;
 }
 
 export function formatCitationLabel(

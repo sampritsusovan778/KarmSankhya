@@ -5,14 +5,14 @@
 See: `.planning/PROJECT.md` (updated 2026-12-19)
 
 **Core value:** A closed-loop operational system where an official's verified competency ledger drives constraint-aware training plans, uploaded training materials produce SME-reviewed, citation-linked MCQ assessments, and completed learning automatically updates workforce readiness analytics.
-**Current focus:** Phase 8 — Real Binary Parsing & Trainer Material-to-MCQ UI
+**Current focus:** Phase 9 — Active PostgreSQL Job Queue & Real `pgvector` Retrieval
 
 ## Current Position
 
-Phase: 8 of 11 (Production Hardening & Gap-Closure Milestone)
+Phase: 9 of 11 (Production Hardening & Gap-Closure Milestone)
 Plan: Ready
-Status: Phase 7 complete; ready to start Phase 8
-Last activity: 2026-12-19 — Phase 7 landing/dashboard split, security patch, and webhook simulator completed
+Status: Phase 8 complete; ready to start Phase 9
+Last activity: 2026-12-19 — Phase 8 binary parsing, Trainer MCQ UI, inline SME edit, exam timer, and closed-loop scoring completed
 
 Progress: [██████████] 100%
 

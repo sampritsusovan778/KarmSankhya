@@ -1,10 +1,16 @@
 import { db } from "@/lib/db";
 import { resolveLLMAdapter } from "@/lib/adapters/llm";
-import { formatCitationLabel, parseTextMaterial } from "@/lib/parsers";
+import { formatCitationLabel, parseDocumentBuffer, parseTextMaterial } from "@/lib/parsers";
 import { assertPermission, type ActorContext } from "@/modules/identity";
+import {
+  SOURCE_BASE_CONFIDENCE,
+  SOURCE_WEIGHTS,
+  computeExpiryDate,
+} from "@/modules/competency/domain";
 import {
   canTransitionQuestionStatus,
   computeItemTelemetry,
+  deriveCompetencyLevelsFromExam,
   generatedMcqSchema,
   type ItemAttemptObservation,
   type QuestionStatus,
@@ -55,12 +61,15 @@ export async function ingestTrainingMaterial(
     fileName: string;
     sourceType: "PDF" | "DOCX" | "PPTX" | "TRANSCRIPT";
     competencyId: string;
-    content: string;
+    content?: string;
+    buffer?: Buffer;
   }
 ) {
   await assertPermission(actor, "material:ingest", { divisionId: actor.divisionId });
 
-  const parsedChunks = parseTextMaterial(input.content, input.sourceType);
+  const parsedChunks = input.buffer
+    ? await parseDocumentBuffer(input.buffer, input.fileName, input.sourceType)
+    : parseTextMaterial(input.content ?? "", input.sourceType);
   if (parsedChunks.length === 0) {
     throw new Error("No readable text chunks could be extracted from material.");
   }
@@ -367,6 +376,7 @@ export async function submitGovernedExam(
     const questionIds = input.answers.map((a) => a.questionId);
     const questions = await tx.questionBankItem.findMany({
       where: { id: { in: questionIds }, status: "ACTIVE" },
+      include: { competency: { select: { id: true, code: true, validityMonths: true } } },
     });
     if (questions.length === 0) {
       throw new Error("No ACTIVE questions found for submission.");
@@ -381,6 +391,7 @@ export async function submitGovernedExam(
       if (isCorrect) correctCount += 1;
       return {
         questionId: q.id,
+        competencyId: q.competencyId,
         selectedIndex,
         correctIndex: q.correctIndex,
         isCorrect,
@@ -390,6 +401,7 @@ export async function submitGovernedExam(
     });
 
     const scorePercent = Number(((correctCount / questions.length) * 100).toFixed(1));
+    const observedAt = new Date();
     const attempt = await tx.assessmentAttempt.create({
       data: {
         userId: actor.id,
@@ -398,8 +410,40 @@ export async function submitGovernedExam(
         correctCount,
         scorePercent,
         responses: breakdown,
+        submittedAt: observedAt,
       },
     });
+
+    // Closed-loop evidence write: derive L1–L4 per tested competency inside the same $transaction.
+    const compScores = deriveCompetencyLevelsFromExam(
+      breakdown.map((b) => ({ competencyId: b.competencyId, isCorrect: b.isCorrect }))
+    );
+    const compMeta = new Map(questions.map((q) => [q.competencyId, q.competency]));
+    const derivedEvidence: Array<{ competencyCode: string; derivedLevel: number; scorePercent: number }> = [];
+
+    for (const cs of compScores) {
+      const meta = compMeta.get(cs.competencyId);
+      if (!meta) continue;
+      await tx.competencyEvidence.create({
+        data: {
+          userId: actor.id,
+          competencyId: cs.competencyId,
+          source: "DIAGNOSTIC",
+          level: cs.derivedLevel,
+          weight: SOURCE_WEIGHTS.DIAGNOSTIC,
+          confidence: SOURCE_BASE_CONFIDENCE.DIAGNOSTIC,
+          referenceId: attempt.id,
+          notes: `Governed assessment "${input.title}" (${cs.correctCount}/${cs.questionCount}, ${cs.scorePercent}%)`,
+          observedAt,
+          expiresAt: computeExpiryDate(observedAt, meta.validityMonths),
+        },
+      });
+      derivedEvidence.push({
+        competencyCode: meta.code,
+        derivedLevel: cs.derivedLevel,
+        scorePercent: cs.scorePercent,
+      });
+    }
 
     await tx.auditLog.create({
       data: {
@@ -411,7 +455,8 @@ export async function submitGovernedExam(
         entityId: attempt.id,
         divisionId: actor.divisionId,
         cadre: actor.cadre,
-        reason: `Submitted governed exam (${correctCount}/${questions.length}, ${scorePercent}%)`,
+        reason: `Submitted governed exam (${correctCount}/${questions.length}, ${scorePercent}%); appended ${derivedEvidence.length} evidence row(s)`,
+        metadata: { derivedEvidence },
       },
     });
 
@@ -420,6 +465,7 @@ export async function submitGovernedExam(
       questionCount: questions.length,
       correctCount,
       scorePercent,
+      derivedEvidence,
       breakdown,
     };
   });

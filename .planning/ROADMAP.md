@@ -11,7 +11,7 @@
 - [x] **Phase 5: Document Ingestion & Governed MCQ Assessment Engine** — Async PDF/DOCX/PPTX/transcript parser & `pgvector` embedder, provider-agnostic LLM layer with Zod validation, two-stage MCQ generator + verifier, SME review workflow, exam runner, and item telemetry.
 - [x] **Phase 6: Scoped RAG Study Copilot & Role Dashboards** — Citation-enforced RAG Study Copilot bound to approved materials, plus Learner, Trainer, and Admin dashboards with heatmap, TPAC seat-demand forecasting, pre/post lift, and final a11y/i18n pass.
 - [x] **Phase 7: Public Landing Page, Role-Aware Dashboard & Security Patch** — Split public `/` from authenticated `/dashboard`, gate demo accounts to non-production, lock down evidence & course-completion endpoints against self-attestation, remove dead LLM mock config, and add iGOT webhook simulator CLI.
-- [ ] **Phase 8: Real Binary Parsing & Trainer Material-to-MCQ UI** — Pure-Node `.pdf`/`.docx`/`.pptx`/transcript binary parser, `multipart/form-data` upload, Trainer upload/approve/generate panel on `/assessments`, inline SME editing, exam countdown & nav, and closed-loop exam-to-evidence scoring.
+- [x] **Phase 8: Real Binary Parsing & Trainer Material-to-MCQ UI** — Pure-Node `.pdf`/`.docx`/`.pptx`/transcript binary parser, `multipart/form-data` upload, Trainer upload/approve/generate panel on `/assessments`, inline SME editing, exam countdown & nav, and closed-loop exam-to-evidence scoring.
 - [ ] **Phase 9: Active PostgreSQL Job Queue & Real `pgvector` Retrieval** — Transactional `JobQueue` worker with retry/backoff/`DEAD_LETTER`, `POST /api/jobs/process` (Admin/`CRON_SECRET`), `EMBED_CHUNKS` writing 768-dim vectors, and pgvector cosine similarity retrieval with explicit lexical fallback mode.
 - [ ] **Phase 10: Admin Integration Console, Complete Trainer Analytics & Full EN/HI i18n** — Admin `/catalog/sync` console, Trainer `recentJobs` / cohort weak areas / telemetry health summary, and full EN/HI i18n message coverage with clean `AppShell`.
 - [ ] **Phase 11: End-to-End Verification & `.planning/` Sync** — Expanded Vitest coverage for security/parsing/jobs/exam-scoring/pgvector, full verification gate report (`typecheck`, `lint`, `test`, `build`), and `.planning/` sync.
@@ -80,7 +80,7 @@
 | 5. Document Ingestion & Governed MCQ Assessment Engine | 1/1 | Complete |
 | 6. Scoped RAG Study Copilot & Role Dashboards | 1/1 | Complete |
 | 7. Public Landing Page, Role-Aware Dashboard & Security Patch | 1/1 | Complete |
-| 8. Real Binary Parsing & Trainer Material-to-MCQ UI | 0/1 | Not started |
+| 8. Real Binary Parsing & Trainer Material-to-MCQ UI | 1/1 | Complete |
 | 9. Active PostgreSQL Job Queue & Real `pgvector` Retrieval | 0/1 | Not started |
 | 10. Admin Integration Console, Complete Trainer Analytics & Full EN/HI i18n | 0/1 | Not started |
 | 11. End-to-End Verification & `.planning/` Sync | 0/1 | Not started |

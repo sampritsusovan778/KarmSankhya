@@ -15,6 +15,7 @@ interface ReviewItem {
   citationLabel: string;
   sourceExcerpt: string;
   verifiedByEmail: string | null;
+  reviewNote: string | null;
 }
 
 const NEXT_ACTIONS: Record<string, Array<{ status: string; label: string; primary?: boolean }>> = {
@@ -39,6 +40,9 @@ export function QuestionReviewCard({
   telemetry?: { attempts: number; difficultyIndex: number; discriminationIndex: number; healthLabel: string };
 }) {
   const router = useRouter();
+  const [editing, setEditing] = useState(false);
+  const [stem, setStem] = useState(item.stem);
+  const [reviewNote, setReviewNote] = useState(item.reviewNote ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,13 +53,18 @@ export function QuestionReviewCard({
       const res = await fetch(`/api/assessments/questions/${item.id}/transition`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nextStatus }),
+        body: JSON.stringify({
+          nextStatus,
+          stem: stem.trim() !== item.stem ? stem.trim() : undefined,
+          reviewNote: reviewNote.trim() || undefined,
+        }),
       });
       const body = (await res.json()) as { error?: string };
       if (!res.ok) {
         setError(body.error ?? "Transition failed.");
         return;
       }
+      setEditing(false);
       router.refresh();
     } finally {
       setBusy(false);
@@ -78,7 +87,16 @@ export function QuestionReviewCard({
           <span className="text-slate-600">{item.citationLabel}</span>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {item.status !== "RETIRED" && (
+            <button
+              type="button"
+              onClick={() => setEditing((prev) => !prev)}
+              className="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+            >
+              {editing ? "Cancel Edit" : "Edit Stem / Note"}
+            </button>
+          )}
           {actions.map((action) => (
             <button
               key={action.status}
@@ -97,7 +115,39 @@ export function QuestionReviewCard({
         </div>
       </div>
 
-      <p className="text-sm font-semibold text-slate-900">{item.stem}</p>
+      {editing ? (
+        <div className="space-y-2 rounded border border-blue-200 bg-blue-50/40 p-3">
+          <label htmlFor={`stem-${item.id}`} className="block text-xs font-semibold text-slate-700">
+            Question Stem
+          </label>
+          <textarea
+            id={`stem-${item.id}`}
+            rows={2}
+            value={stem}
+            onChange={(e) => setStem(e.target.value)}
+            className="block w-full rounded border border-slate-300 bg-white p-2 text-sm text-slate-900"
+          />
+          <label htmlFor={`note-${item.id}`} className="block text-xs font-semibold text-slate-700">
+            SME Review Note (recorded in audit log on next transition)
+          </label>
+          <input
+            id={`note-${item.id}`}
+            type="text"
+            value={reviewNote}
+            onChange={(e) => setReviewNote(e.target.value)}
+            placeholder="Cite rubric check, wording fix, or retirement reason"
+            className="block w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+          />
+        </div>
+      ) : (
+        <p className="text-sm font-semibold text-slate-900">{item.stem}</p>
+      )}
+
+      {item.reviewNote && !editing && (
+        <p className="text-xs text-slate-600">
+          <strong>SME note:</strong> {item.reviewNote}
+        </p>
+      )}
 
       <ul className="space-y-1.5 text-xs">
         {item.options.map((opt, idx) => (

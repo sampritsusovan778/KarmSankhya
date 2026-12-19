@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 interface ExamQuestion {
   id: string;
@@ -16,6 +16,11 @@ interface ExamResult {
   questionCount: number;
   correctCount: number;
   scorePercent: number;
+  derivedEvidence?: Array<{
+    competencyCode: string;
+    derivedLevel: number;
+    scorePercent: number;
+  }>;
   breakdown: Array<{
     questionId: string;
     selectedIndex: number;
@@ -26,18 +31,21 @@ interface ExamResult {
   }>;
 }
 
+function formatTimer(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
 export function GovernedExamRunner({ questions }: { questions: ExamQuestion[] }) {
+  const initialSeconds = Math.max(300, questions.length * 120);
   const [selected, setSelected] = useState<Record<string, number>>({});
+  const [remainingSeconds, setRemainingSeconds] = useState(initialSeconds);
   const [result, setResult] = useState<ExamResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const allAnswered =
-    questions.length > 0 && questions.every((q) => selected[q.id] !== undefined);
-
-  async function onSubmit(event: FormEvent) {
-    event.preventDefault();
-    if (!allAnswered) return;
+  const submitAnswers = useCallback(async () => {
     setBusy(true);
     setError(null);
     try {
@@ -59,6 +67,24 @@ export function GovernedExamRunner({ questions }: { questions: ExamQuestion[] })
     } finally {
       setBusy(false);
     }
+  }, [questions, selected]);
+
+  useEffect(() => {
+    if (result || busy) return;
+    if (remainingSeconds <= 0) return;
+    const handle = window.setInterval(() => {
+      setRemainingSeconds((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(handle);
+  }, [result, busy, remainingSeconds]);
+
+  const allAnswered =
+    questions.length > 0 && questions.every((q) => selected[q.id] !== undefined);
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (!allAnswered) return;
+    await submitAnswers();
   }
 
   if (result) {
@@ -67,17 +93,35 @@ export function GovernedExamRunner({ questions }: { questions: ExamQuestion[] })
       <div className="space-y-6">
         <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-5">
           <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800">
-            Assessment Recorded &amp; Audited
+            Assessment Recorded, Evidence Updated &amp; Audited
           </p>
           <p className="mt-1 text-2xl font-bold text-slate-900">
             Score: {result.correctCount} / {result.questionCount} ({result.scorePercent}%)
           </p>
-          <div className="mt-3">
+          {result.derivedEvidence && result.derivedEvidence.length > 0 && (
+            <ul className="mt-2 flex flex-wrap gap-2 text-xs">
+              {result.derivedEvidence.map((ev) => (
+                <li
+                  key={ev.competencyCode}
+                  className="rounded border border-emerald-300 bg-white px-2 py-0.5 font-mono font-semibold text-emerald-900"
+                >
+                  {ev.competencyCode} → L{ev.derivedLevel} ({ev.scorePercent}%)
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="mt-3 flex gap-2">
             <Link
               href="/assessments"
               className="rounded bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-950"
             >
               Back to Assessments
+            </Link>
+            <Link
+              href="/gaps"
+              className="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100"
+            >
+              View Updated Gaps
             </Link>
           </div>
         </div>
@@ -120,8 +164,43 @@ export function GovernedExamRunner({ questions }: { questions: ExamQuestion[] })
 
   return (
     <form onSubmit={onSubmit} className="space-y-5">
+      <div className="sticky top-2 z-10 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-300 bg-white p-3">
+        <div className="flex flex-wrap items-center gap-1.5" role="navigation" aria-label="Question jump navigation">
+          {questions.map((q, idx) => {
+            const answered = selected[q.id] !== undefined;
+            return (
+              <a
+                key={q.id}
+                href={`#q-${idx + 1}`}
+                className={`inline-flex h-7 w-7 items-center justify-center rounded border text-xs font-semibold ${
+                  answered
+                    ? "border-emerald-600 bg-emerald-50 text-emerald-900"
+                    : "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                {idx + 1}
+              </a>
+            );
+          })}
+        </div>
+        <div
+          aria-live="polite"
+          className={`rounded border px-2.5 py-1 font-mono text-xs font-bold ${
+            remainingSeconds <= 60
+              ? "border-red-300 bg-red-50 text-red-800"
+              : "border-slate-200 bg-slate-50 text-slate-800"
+          }`}
+        >
+          Time left: {formatTimer(remainingSeconds)}
+        </div>
+      </div>
+
       {questions.map((q, idx) => (
-        <fieldset key={q.id} className="rounded-lg border border-slate-200 bg-white p-4">
+        <fieldset
+          key={q.id}
+          id={`q-${idx + 1}`}
+          className="scroll-mt-20 rounded-lg border border-slate-200 bg-white p-4"
+        >
           <legend className="text-sm font-semibold text-slate-900">
             <span className="mr-2 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-700">
               {q.competencyCode} · {q.bloomsLevel}

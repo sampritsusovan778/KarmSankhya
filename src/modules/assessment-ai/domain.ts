@@ -150,3 +150,57 @@ export function computeItemTelemetry(
 
   return metrics.sort((a, b) => a.questionId.localeCompare(b.questionId));
 }
+
+export interface ExamCompetencyObservation {
+  competencyId: string;
+  isCorrect: boolean;
+}
+
+export interface DerivedCompetencyScore {
+  competencyId: string;
+  questionCount: number;
+  correctCount: number;
+  scorePercent: number;
+  derivedLevel: number;
+}
+
+/**
+ * Pure closed-loop scoring helper: maps per-competency accuracy in a governed
+ * ACTIVE assessment to an L1–L4 proficiency level (L5 requires SME/supervisor review).
+ */
+export function deriveCompetencyLevelsFromExam(
+  observations: readonly ExamCompetencyObservation[]
+): DerivedCompetencyScore[] {
+  const byComp = new Map<string, { total: number; correct: number }>();
+  for (const obs of observations) {
+    const existing = byComp.get(obs.competencyId);
+    if (existing) {
+      existing.total += 1;
+      if (obs.isCorrect) existing.correct += 1;
+    } else {
+      byComp.set(obs.competencyId, { total: 1, correct: obs.isCorrect ? 1 : 0 });
+    }
+  }
+
+  const results: DerivedCompetencyScore[] = [];
+  for (const [competencyId, counts] of byComp.entries()) {
+    const scorePercent = Number(((counts.correct / counts.total) * 100).toFixed(1));
+    let derivedLevel = 1;
+    if (scorePercent >= 85) {
+      derivedLevel = 4;
+    } else if (scorePercent >= 65) {
+      derivedLevel = 3;
+    } else if (scorePercent >= 40) {
+      derivedLevel = 2;
+    }
+    results.push({
+      competencyId,
+      questionCount: counts.total,
+      correctCount: counts.correct,
+      scorePercent,
+      derivedLevel,
+    });
+  }
+
+  return results.sort((a, b) => a.competencyId.localeCompare(b.competencyId));
+}
