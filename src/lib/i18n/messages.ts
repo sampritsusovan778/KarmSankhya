@@ -19,6 +19,18 @@ export interface Messages {
   navAudit: string;
   navSync: string;
   headingSyncConsole: string;
+  headingCompetencies: string;
+  headingGaps: string;
+  headingCatalog: string;
+  headingIdp: string;
+  headingAssessments: string;
+  headingCopilot: string;
+  headingAnalytics: string;
+  actionReviewGaps: string;
+  actionOpenIdp: string;
+  actionTakeExam: string;
+  actionSmeQueue: string;
+  actionSyncConsole: string;
   skipToContent: string;
   languageLabel: string;
   division: string;
@@ -51,6 +63,18 @@ export const MESSAGES: Record<Locale, Messages> = {
     navAudit: "Audit Trail",
     navSync: "iGOT Sync",
     headingSyncConsole: "iGOT Sync & Job Queue Console",
+    headingCompetencies: "FRAC Matrix & Evidence Ledger",
+    headingGaps: "Skill Gap Analysis & Baseline Diagnostics",
+    headingCatalog: "Unified Learning Catalog (iGOT & NSSTA TPAC)",
+    headingIdp: "Individual Development Plan (IDP)",
+    headingAssessments: "Governed Assessments & Training Materials",
+    headingCopilot: "Scoped RAG Study Copilot",
+    headingAnalytics: "Workforce Readiness & Role Analytics",
+    actionReviewGaps: "Review Skill Gaps",
+    actionOpenIdp: "Open My IDP",
+    actionTakeExam: "Take Active Assessment",
+    actionSmeQueue: "SME Review Queue",
+    actionSyncConsole: "Sync & Job Console",
     skipToContent: "Skip to main content",
     languageLabel: "Language",
     division: "Division",
@@ -81,6 +105,18 @@ export const MESSAGES: Record<Locale, Messages> = {
     navAudit: "ऑडिट ट्रेल",
     navSync: "iGOT सिंक",
     headingSyncConsole: "iGOT सिंक एवं जॉब कतार कंसोल",
+    headingCompetencies: "FRAC दक्षता मैट्रिक्स एवं साक्ष्य बही",
+    headingGaps: "कौशल अंतराल विश्लेषण एवं आधारभूत निदान",
+    headingCatalog: "एकीकृत शिक्षण कैटलॉग (iGOT और NSSTA TPAC)",
+    headingIdp: "व्यक्तिगत विकास योजना (IDP)",
+    headingAssessments: "नियंत्रित मूल्यांकन एवं प्रशिक्षण सामग्री",
+    headingCopilot: "सीमित RAG अध्ययन कोपायलट",
+    headingAnalytics: "कार्यबल तत्परता एवं भूमिका विश्लेषण",
+    actionReviewGaps: "कौशल अंतराल देखें",
+    actionOpenIdp: "मेरी IDP खोलें",
+    actionTakeExam: "सक्रिय मूल्यांकन दें",
+    actionSmeQueue: "SME समीक्षा कतार",
+    actionSyncConsole: "सिंक एवं जॉब कंसोल",
     skipToContent: "मुख्य सामग्री पर जाएं",
     languageLabel: "भाषा",
     division: "प्रभाग",

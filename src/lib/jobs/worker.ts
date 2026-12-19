@@ -1,6 +1,10 @@
 import { db } from "@/lib/db";
 import { resolveLLMAdapter } from "@/lib/adapters/llm";
-import { computeJobFailureTransition, formatPgVectorLiteral } from "./domain";
+import {
+  computeJobFailureTransition,
+  formatPgVectorLiteral,
+  getStaleLockCutoff,
+} from "./domain";
 
 export interface ProcessedJobSummary {
   jobId: string;
@@ -82,26 +86,62 @@ async function handleIgotReconcile(payload: unknown): Promise<string> {
 }
 
 /**
- * Claims and processes up to `limit` eligible PENDING jobs from PostgreSQL JobQueue.
+ * Reclaims RUNNING jobs whose lock has been held longer than 5 minutes back through
+ * retry/dead-letter transitions so crashed workers cannot strand jobs forever.
+ */
+async function reclaimStaleRunningJobs(): Promise<void> {
+  const cutoff = getStaleLockCutoff();
+  const stale = await db.jobQueue.findMany({
+    where: {
+      status: "RUNNING",
+      OR: [{ lockedAt: { lt: cutoff } }, { lockedAt: null }],
+    },
+  });
+
+  for (const job of stale) {
+    const transition = computeJobFailureTransition({
+      currentAttempts: job.attempts,
+      maxAttempts: job.maxAttempts,
+      errorMessage: "Stale RUNNING lock reclaimed after 5-minute timeout.",
+    });
+    await db.jobQueue.update({
+      where: { id: job.id },
+      data: {
+        status: transition.nextStatus,
+        attempts: transition.attempts,
+        runAfter: transition.runAfter,
+        lastError: transition.lastError,
+        lockedAt: null,
+      },
+    });
+  }
+}
+
+/**
+ * Claims and processes up to `limit` eligible PENDING jobs atomically using
+ * PostgreSQL `FOR UPDATE SKIP LOCKED` to eliminate concurrent worker races.
  */
 export async function processPendingJobs(limit = 10): Promise<ProcessedJobSummary[]> {
   const safeLimit = Math.min(Math.max(limit, 1), 25);
-  const now = new Date();
   const summaries: ProcessedJobSummary[] = [];
+
+  await reclaimStaleRunningJobs();
 
   for (let i = 0; i < safeLimit; i += 1) {
     const claimed = await db.$transaction(async (tx) => {
-      const next = await tx.jobQueue.findFirst({
-        where: {
-          status: "PENDING",
-          runAfter: { lte: now },
-        },
-        orderBy: [{ runAfter: "asc" }, { createdAt: "asc" }],
-      });
-      if (!next) return null;
+      const rows = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id"
+        FROM "JobQueue"
+        WHERE "status" = 'PENDING' AND "runAfter" <= NOW()
+        ORDER BY "runAfter" ASC, "createdAt" ASC
+        LIMIT 1
+        FOR UPDATE SKIP LOCKED
+      `;
+      const nextId = rows[0]?.id;
+      if (!nextId) return null;
 
       return tx.jobQueue.update({
-        where: { id: next.id },
+        where: { id: nextId },
         data: { status: "RUNNING", lockedAt: new Date() },
       });
     });
@@ -124,6 +164,7 @@ export async function processPendingJobs(limit = 10): Promise<ProcessedJobSummar
           status: "COMPLETED",
           attempts: claimed.attempts + 1,
           completedAt: new Date(),
+          lockedAt: null,
           lastError: null,
         },
       });
@@ -148,6 +189,7 @@ export async function processPendingJobs(limit = 10): Promise<ProcessedJobSummar
           attempts: transition.attempts,
           runAfter: transition.runAfter,
           lastError: transition.lastError,
+          lockedAt: null,
         },
       });
       summaries.push({

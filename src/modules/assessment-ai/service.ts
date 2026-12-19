@@ -38,7 +38,7 @@ export async function listTrainingMaterials(actor: ActorContext) {
       uploadedBy: { select: { fullName: true, email: true } },
       chunks: {
         orderBy: { chunkIndex: "asc" },
-        take: 10,
+        take: 50,
         select: {
           id: true,
           chunkIndex: true,
@@ -304,10 +304,18 @@ export async function transitionQuestionStatus(
     divisionId: existing.sourceChunk.material.divisionId,
   });
 
-  if (!canTransitionQuestionStatus(existing.status, input.nextStatus)) {
+  const isSameStatusEdit =
+    existing.status === input.nextStatus &&
+    (existing.status === "DRAFT" || existing.status === "APPROVED");
+
+  if (!isSameStatusEdit && !canTransitionQuestionStatus(existing.status, input.nextStatus)) {
     throw new Error(
       `Invalid lifecycle transition: ${existing.status} -> ${input.nextStatus}.`
     );
+  }
+
+  if (existing.status !== "DRAFT" && existing.status !== "APPROVED" && input.stem && input.stem !== existing.stem) {
+    throw new Error("Question stem may only be edited while in DRAFT or APPROVED status.");
   }
 
   return db.$transaction(async (tx) => {
@@ -331,8 +339,12 @@ export async function transitionQuestionStatus(
         entityId: updated.id,
         divisionId: existing.sourceChunk.material.divisionId,
         cadre: actor.cadre,
-        reason: input.reviewNote ?? `Transitioned ${existing.status} -> ${input.nextStatus}`,
-        metadata: { from: existing.status, to: input.nextStatus },
+        reason:
+          input.reviewNote ??
+          (isSameStatusEdit
+            ? `Updated ${existing.status} wording/review note`
+            : `Transitioned ${existing.status} -> ${input.nextStatus}`),
+        metadata: { from: existing.status, to: input.nextStatus, isSameStatusEdit },
       },
     });
 
@@ -416,7 +428,19 @@ export async function submitGovernedExam(
 
     // Closed-loop evidence write: derive L1–L4 per tested competency inside the same $transaction.
     const compScores = deriveCompetencyLevelsFromExam(
-      breakdown.map((b) => ({ competencyId: b.competencyId, isCorrect: b.isCorrect }))
+      breakdown.map((b) => ({ competencyId: b.competencyId, isCorrect: b.isCorrect })),
+      new Map(
+        (
+          await tx.questionBankItem.groupBy({
+            by: ["competencyId"],
+            where: {
+              status: "ACTIVE",
+              competencyId: { in: Array.from(new Set(questions.map((q) => q.competencyId))) },
+            },
+            _count: { id: true },
+          })
+        ).map((row) => [row.competencyId, row._count.id])
+      )
     );
     const compMeta = new Map(questions.map((q) => [q.competencyId, q.competency]));
     const derivedEvidence: Array<{ competencyCode: string; derivedLevel: number; scorePercent: number }> = [];
@@ -474,9 +498,19 @@ export async function submitGovernedExam(
 export async function getQuestionItemTelemetry(actor: ActorContext) {
   await assertPermission(actor, "assessment:review", { divisionId: actor.divisionId });
 
-  const attempts = await db.assessmentAttempt.findMany({
-    select: { scorePercent: true, responses: true },
-  });
+  const [allowedQuestions, attempts] = await Promise.all([
+    actor.role === "TRAINER"
+      ? db.questionBankItem.findMany({
+          where: { sourceChunk: { material: { divisionId: actor.divisionId } } },
+          select: { id: true },
+        })
+      : Promise.resolve(null),
+    db.assessmentAttempt.findMany({
+      select: { scorePercent: true, responses: true },
+    }),
+  ]);
+
+  const allowedIds = allowedQuestions ? new Set(allowedQuestions.map((q) => q.id)) : null;
 
   const observations: ItemAttemptObservation[] = [];
   for (const attempt of attempts) {
@@ -490,6 +524,7 @@ export async function getQuestionItemTelemetry(actor: ActorContext) {
         typeof entry.questionId === "string" &&
         typeof entry.isCorrect === "boolean"
       ) {
+        if (allowedIds && !allowedIds.has(entry.questionId)) continue;
         observations.push({
           questionId: entry.questionId,
           isCorrect: entry.isCorrect,

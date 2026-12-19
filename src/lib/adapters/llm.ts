@@ -94,14 +94,16 @@ class GoogleAiStudioAdapter implements LLMAdapter {
   }
 
   async embed(texts: string[]): Promise<number[][]> {
+    const embedModel = process.env.GOOGLE_AI_EMBED_MODEL ?? "gemini-embedding-001";
     const vectors: number[][] = [];
     for (const text of texts) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent?key=${encodeURIComponent(this.apiKey)}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${embedModel}:embedContent?key=${encodeURIComponent(this.apiKey)}`;
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           content: { parts: [{ text }] },
+          outputDimensionality: 768,
         }),
       });
       if (!res.ok) {

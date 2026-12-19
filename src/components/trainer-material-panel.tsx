@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 
 interface CompetencyOption {
   id: string;
@@ -28,11 +28,13 @@ export function TrainerMaterialPanel({
   materials: MaterialView[];
 }) {
   const router = useRouter();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [title, setTitle] = useState("");
   const [competencyId, setCompetencyId] = useState(competencies[0]?.id ?? "");
   const [sourceType, setSourceType] = useState<"PDF" | "DOCX" | "PPTX" | "TRANSCRIPT">("PDF");
   const [file, setFile] = useState<File | null>(null);
   const [rawText, setRawText] = useState("");
+  const [selectedChunkByMaterial, setSelectedChunkByMaterial] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
@@ -49,7 +51,10 @@ export function TrainerMaterialPanel({
         formData.set("file", file);
       } else {
         formData.set("content", rawText);
-        formData.set("fileName", `${title.trim().toLowerCase().replace(/\s+/g, "-") || "transcript"}.txt`);
+        formData.set(
+          "fileName",
+          `${title.trim().toLowerCase().replace(/\s+/g, "-") || "transcript"}.txt`
+        );
       }
 
       const res = await fetch("/api/assessments/materials", {
@@ -64,6 +69,9 @@ export function TrainerMaterialPanel({
       setTitle("");
       setFile(null);
       setRawText("");
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
       setNotice({
         kind: "ok",
         text: `Ingested material into ${body.material?.chunkCount ?? 0} provenance chunks (PENDING approval).`,
@@ -188,6 +196,7 @@ export function TrainerMaterialPanel({
             Binary File (.pdf, .docx, .pptx, .txt, .vtt)
           </label>
           <input
+            ref={fileInputRef}
             id="mat-file"
             type="file"
             accept=".pdf,.docx,.pptx,.txt,.vtt"
@@ -235,47 +244,82 @@ export function TrainerMaterialPanel({
       )}
 
       <div className="space-y-3">
-        {materials.map((mat) => (
-          <div key={mat.id} className="rounded-lg border border-slate-200 bg-white p-4 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs">
-                <span className="font-mono font-semibold text-blue-900">
-                  {mat.competencyCode} · {mat.sourceType}
-                </span>{" "}
-                <strong className="text-sm text-slate-900">{mat.title}</strong> ({mat.chunkCount}{" "}
-                chunks)
-              </div>
-              <div className="flex gap-2">
-                {mat.status === "PENDING" && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => approveMaterial(mat.id)}
-                    className="rounded bg-emerald-700 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
-                  >
-                    Approve Material
-                  </button>
-                )}
-              </div>
-            </div>
+        {materials.map((mat) => {
+          const selectedId =
+            selectedChunkByMaterial[mat.id] ?? mat.chunks[0]?.id ?? "";
+          const selectedChunk = mat.chunks.find((c) => c.id === selectedId);
 
-            {mat.chunks.length > 0 && (
-              <div className="flex flex-wrap gap-2 pt-1">
-                {mat.chunks.slice(0, 3).map((chunk) => (
-                  <button
-                    key={chunk.id}
-                    type="button"
-                    disabled={busy}
-                    onClick={() => generateMcqs(mat.id, chunk.id)}
-                    className="rounded border border-slate-300 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-800 hover:border-blue-700 disabled:opacity-60"
-                  >
-                    Generate Draft MCQs (Chunk {chunk.chunkIndex + 1})
-                  </button>
-                ))}
+          return (
+            <div key={mat.id} className="rounded-lg border border-slate-200 bg-white p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs">
+                  <span className="font-mono font-semibold text-blue-900">
+                    {mat.competencyCode} · {mat.sourceType}
+                  </span>{" "}
+                  <strong className="text-sm text-slate-900">{mat.title}</strong> ({mat.chunkCount}{" "}
+                  chunks)
+                </div>
+                <div className="flex gap-2">
+                  {mat.status === "PENDING" && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => approveMaterial(mat.id)}
+                      className="rounded bg-emerald-700 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+                    >
+                      Approve Material
+                    </button>
+                  )}
+                </div>
               </div>
-            )}
-          </div>
-        ))}
+
+              {mat.chunks.length > 0 && (
+                <div className="space-y-2 rounded border border-slate-200 bg-slate-50 p-3">
+                  <div className="flex flex-wrap items-end gap-2">
+                    <div className="min-w-48 flex-1">
+                      <label
+                        htmlFor={`chunk-select-${mat.id}`}
+                        className="block text-[11px] font-semibold uppercase tracking-wide text-slate-600"
+                      >
+                        Source Chunk for MCQ Generation
+                      </label>
+                      <select
+                        id={`chunk-select-${mat.id}`}
+                        value={selectedId}
+                        onChange={(e) =>
+                          setSelectedChunkByMaterial((prev) => ({
+                            ...prev,
+                            [mat.id]: e.target.value,
+                          }))
+                        }
+                        className="mt-1 block w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                      >
+                        {mat.chunks.map((chunk) => (
+                          <option key={chunk.id} value={chunk.id}>
+                            Chunk {chunk.chunkIndex + 1} — {chunk.content.slice(0, 60)}...
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busy || !selectedId}
+                      onClick={() => generateMcqs(mat.id, selectedId)}
+                      className="rounded bg-blue-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-950 disabled:opacity-60"
+                    >
+                      Generate Draft MCQs
+                    </button>
+                  </div>
+                  {selectedChunk && (
+                    <p className="line-clamp-3 border-l-2 border-blue-900 pl-2.5 text-xs text-slate-700">
+                      {selectedChunk.content}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

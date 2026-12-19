@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 interface ExamQuestion {
   id: string;
@@ -41,17 +41,26 @@ export function GovernedExamRunner({ questions }: { questions: ExamQuestion[] })
   const initialSeconds = Math.max(300, questions.length * 120);
   const [selected, setSelected] = useState<Record<string, number>>({});
   const [remainingSeconds, setRemainingSeconds] = useState(initialSeconds);
+  const [timedOut, setTimedOut] = useState(false);
   const [result, setResult] = useState<ExamResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
+  const submittedRef = useRef(false);
+
   const submitAnswers = useCallback(async () => {
+    if (submittedRef.current) return;
+    submittedRef.current = true;
     setBusy(true);
     setError(null);
     try {
+      const currentSelected = selectedRef.current;
+      // Unanswered questions strictly send -1 (graded incorrect, never defaulted to option 0).
       const answers = questions.map((q) => ({
         questionId: q.id,
-        selectedIndex: selected[q.id] ?? 0,
+        selectedIndex: currentSelected[q.id] ?? -1,
       }));
       const res = await fetch("/api/assessments/exam", {
         method: "POST",
@@ -60,6 +69,7 @@ export function GovernedExamRunner({ questions }: { questions: ExamQuestion[] })
       });
       const body = (await res.json()) as ExamResult & { error?: string };
       if (!res.ok) {
+        submittedRef.current = false;
         setError(body.error ?? "Submission failed.");
         return;
       }
@@ -67,23 +77,36 @@ export function GovernedExamRunner({ questions }: { questions: ExamQuestion[] })
     } finally {
       setBusy(false);
     }
-  }, [questions, selected]);
+  }, [questions]);
 
+  // Single interval timer without remainingSeconds in dependency array.
   useEffect(() => {
-    if (result || busy) return;
-    if (remainingSeconds <= 0) return;
     const handle = window.setInterval(() => {
-      setRemainingSeconds((prev) => (prev > 0 ? prev - 1 : 0));
+      setRemainingSeconds((prev) => {
+        if (prev <= 1) {
+          window.clearInterval(handle);
+          setTimedOut(true);
+          return 0;
+        }
+        return prev - 1;
+      });
     }, 1000);
     return () => window.clearInterval(handle);
-  }, [result, busy, remainingSeconds]);
+  }, []);
+
+  useEffect(() => {
+    if (timedOut && !result && !busy) {
+      void submitAnswers();
+    }
+  }, [timedOut, result, busy, submitAnswers]);
 
   const allAnswered =
     questions.length > 0 && questions.every((q) => selected[q.id] !== undefined);
+  const inputsLocked = timedOut || busy;
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!allAnswered) return;
+    if (!allAnswered || inputsLocked) return;
     await submitAnswers();
   }
 
@@ -134,7 +157,10 @@ export function GovernedExamRunner({ questions }: { questions: ExamQuestion[] })
                 <p className="text-sm font-semibold text-slate-900">
                   {idx + 1}. {q.stem}
                 </p>
-                <p className="text-xs text-slate-600">Citation: {q.citationLabel}</p>
+                <p className="text-xs text-slate-600">
+                  Citation: {q.citationLabel}
+                  {b?.selectedIndex === -1 ? " · Unanswered (graded incorrect)" : ""}
+                </p>
                 <ul className="space-y-1.5 text-xs">
                   {q.options.map((opt, optIdx) => (
                     <li
@@ -199,7 +225,8 @@ export function GovernedExamRunner({ questions }: { questions: ExamQuestion[] })
         <fieldset
           key={q.id}
           id={`q-${idx + 1}`}
-          className="scroll-mt-20 rounded-lg border border-slate-200 bg-white p-4"
+          disabled={inputsLocked}
+          className="scroll-mt-20 rounded-lg border border-slate-200 bg-white p-4 disabled:opacity-70"
         >
           <legend className="text-sm font-semibold text-slate-900">
             <span className="mr-2 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-700">
@@ -217,6 +244,7 @@ export function GovernedExamRunner({ questions }: { questions: ExamQuestion[] })
                   type="radio"
                   name={q.id}
                   value={optIdx}
+                  disabled={inputsLocked}
                   checked={selected[q.id] === optIdx}
                   onChange={() => setSelected((prev) => ({ ...prev, [q.id]: optIdx }))}
                   className="mt-0.5"
@@ -241,10 +269,10 @@ export function GovernedExamRunner({ questions }: { questions: ExamQuestion[] })
         </p>
         <button
           type="submit"
-          disabled={!allAnswered || busy}
+          disabled={!allAnswered || inputsLocked}
           className="rounded bg-blue-900 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-950 disabled:opacity-50"
         >
-          {busy ? "Scoring..." : "Submit Assessment"}
+          {busy ? "Scoring..." : timedOut ? "Time expired — submitting..." : "Submit Assessment"}
         </button>
       </div>
     </form>

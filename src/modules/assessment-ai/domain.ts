@@ -73,7 +73,7 @@ export const examSubmitSchema = z.object({
     .array(
       z.object({
         questionId: z.string().min(1),
-        selectedIndex: z.number().int().min(0).max(3),
+        selectedIndex: z.number().int().min(-1).max(3),
       })
     )
     .min(1),
@@ -162,14 +162,18 @@ export interface DerivedCompetencyScore {
   correctCount: number;
   scorePercent: number;
   derivedLevel: number;
+  cappedByMinItems: boolean;
 }
 
 /**
  * Pure closed-loop scoring helper: maps per-competency accuracy in a governed
  * ACTIVE assessment to an L1–L4 proficiency level (L5 requires SME/supervisor review).
+ * Anti-gaming rule: when fewer than 3 questions are evaluated for a competency,
+ * `derivedLevel` is capped at L2.
  */
 export function deriveCompetencyLevelsFromExam(
-  observations: readonly ExamCompetencyObservation[]
+  observations: readonly ExamCompetencyObservation[],
+  totalActiveByCompetency?: ReadonlyMap<string, number>
 ): DerivedCompetencyScore[] {
   const byComp = new Map<string, { total: number; correct: number }>();
   for (const obs of observations) {
@@ -193,12 +197,24 @@ export function deriveCompetencyLevelsFromExam(
     } else if (scorePercent >= 40) {
       derivedLevel = 2;
     }
+
+    const activeTotal = totalActiveByCompetency?.get(competencyId);
+    const incompleteActiveSet = activeTotal !== undefined && counts.total < activeTotal;
+    const belowMinItems = counts.total < 3 || incompleteActiveSet;
+    let cappedByMinItems = false;
+
+    if (belowMinItems && derivedLevel > 2) {
+      derivedLevel = 2;
+      cappedByMinItems = true;
+    }
+
     results.push({
       competencyId,
       questionCount: counts.total,
       correctCount: counts.correct,
       scorePercent,
       derivedLevel,
+      cappedByMinItems,
     });
   }
 

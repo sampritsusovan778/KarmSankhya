@@ -68,65 +68,72 @@ export async function getLearnerDashboardData(actor: ActorContext) {
 export async function getTrainerDashboardData(actor: ActorContext) {
   await assertPermission(actor, "analytics:trainer", { divisionId: actor.divisionId });
 
-  const [materials, questionsByStatus, jobs, diagAttempts, examAttempts] = await Promise.all([
-    db.trainingMaterial.groupBy({
-      by: ["status"],
-      _count: { id: true },
-    }),
-    db.questionBankItem.groupBy({
-      by: ["status"],
-      _count: { id: true },
-    }),
-    db.jobQueue.findMany({
-      where: { queueName: "material-ingestion" },
-      orderBy: { createdAt: "desc" },
-      take: 10,
-      select: { id: true, jobType: true, status: true, attempts: true, createdAt: true },
-    }),
-    db.diagnosticAttempt.findMany({
-      select: {
-        scorePercent: true,
-        competency: { select: { code: true, nameEn: true } },
-      },
-    }),
-    db.assessmentAttempt.findMany({
-      select: { scorePercent: true, responses: true },
-    }),
-  ]);
+  const isTrainerScoped = actor.role === "TRAINER";
 
-  // Cohort weak competencies aggregated across DiagnosticAttempt rows.
+  const [materials, questionsByStatus, jobs, diagAttempts, examAttempts, competencies] =
+    await Promise.all([
+      db.trainingMaterial.groupBy({
+        by: ["status"],
+        where: isTrainerScoped ? { divisionId: actor.divisionId } : {},
+        _count: { id: true },
+      }),
+      db.questionBankItem.groupBy({
+        by: ["status"],
+        where: isTrainerScoped
+          ? { sourceChunk: { material: { divisionId: actor.divisionId } } }
+          : {},
+        _count: { id: true },
+      }),
+      db.jobQueue.findMany({
+        where: { queueName: "material-ingestion" },
+        orderBy: { createdAt: "desc" },
+        take: 10,
+        select: { id: true, jobType: true, status: true, attempts: true, createdAt: true },
+      }),
+      db.diagnosticAttempt.findMany({
+        where: isTrainerScoped ? { user: { divisionId: actor.divisionId } } : {},
+        select: {
+          scorePercent: true,
+          competency: { select: { id: true, code: true, nameEn: true } },
+        },
+      }),
+      db.assessmentAttempt.findMany({
+        where: isTrainerScoped ? { user: { divisionId: actor.divisionId } } : {},
+        select: { scorePercent: true, responses: true },
+      }),
+      db.competency.findMany({
+        select: { id: true, code: true, nameEn: true },
+      }),
+    ]);
+
+  const compMeta = new Map(competencies.map((c) => [c.id, c]));
+
+  // Cohort weak competencies aggregated across both DiagnosticAttempt and AssessmentAttempt rows.
   const weakBuckets = new Map<
     string,
     { code: string; nameEn: string; sumScore: number; count: number; failedCount: number }
   >();
-  for (const d of diagAttempts) {
-    const key = d.competency.code;
-    const existing = weakBuckets.get(key);
-    const failed = d.scorePercent < 65 ? 1 : 0;
+  const addOutcome = (code: string, nameEn: string, scorePct: number) => {
+    const existing = weakBuckets.get(code);
+    const failed = scorePct < 65 ? 1 : 0;
     if (existing) {
-      existing.sumScore += d.scorePercent;
+      existing.sumScore += scorePct;
       existing.count += 1;
       existing.failedCount += failed;
     } else {
-      weakBuckets.set(key, {
-        code: d.competency.code,
-        nameEn: d.competency.nameEn,
-        sumScore: d.scorePercent,
+      weakBuckets.set(code, {
+        code,
+        nameEn,
+        sumScore: scorePct,
         count: 1,
         failedCount: failed,
       });
     }
-  }
+  };
 
-  const weakCompetencies = Array.from(weakBuckets.values())
-    .map((b) => ({
-      code: b.code,
-      nameEn: b.nameEn,
-      attempts: b.count,
-      avgScorePercent: Number((b.sumScore / b.count).toFixed(1)),
-      failureRatePercent: Number(((b.failedCount / b.count) * 100).toFixed(1)),
-    }))
-    .sort((a, b) => a.avgScorePercent - b.avgScorePercent);
+  for (const d of diagAttempts) {
+    addOutcome(d.competency.code, d.competency.nameEn, d.scorePercent);
+  }
 
   // Item telemetry health counts computed via Classical Test Theory domain helper.
   const observations: ItemAttemptObservation[] = [];
@@ -146,9 +153,25 @@ export async function getTrainerDashboardData(actor: ActorContext) {
           isCorrect: entry.isCorrect,
           totalScorePercent: attempt.scorePercent,
         });
+        if ("competencyId" in entry && typeof entry.competencyId === "string") {
+          const meta = compMeta.get(entry.competencyId);
+          if (meta) {
+            addOutcome(meta.code, meta.nameEn, entry.isCorrect ? 100 : 0);
+          }
+        }
       }
     }
   }
+
+  const weakCompetencies = Array.from(weakBuckets.values())
+    .map((b) => ({
+      code: b.code,
+      nameEn: b.nameEn,
+      attempts: b.count,
+      avgScorePercent: Number((b.sumScore / b.count).toFixed(1)),
+      failureRatePercent: Number(((b.failedCount / b.count) * 100).toFixed(1)),
+    }))
+    .sort((a, b) => a.avgScorePercent - b.avgScorePercent);
 
   const telemetryItems = computeItemTelemetry(observations);
   const telemetryHealthSummary = {

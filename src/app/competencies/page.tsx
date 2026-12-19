@@ -53,7 +53,7 @@ export default async function CompetenciesPage({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              {m.navCompetencies} — FRAC Matrix &amp; Evidence Ledger
+              {m.headingCompetencies}
             </h1>
             <p className="mt-1 text-sm text-slate-600">
               Subject: <span className="font-semibold text-slate-900">{matrix.subject.fullName}</span>{" "}

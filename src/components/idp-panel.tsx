@@ -32,9 +32,13 @@ interface IdpPlanView {
 export function IdpPanel({
   initialPlan,
   canVerifyCompletion,
+  canGenerate,
+  targetUserId,
 }: {
   initialPlan: IdpPlanView | null;
   canVerifyCompletion: boolean;
+  canGenerate: boolean;
+  targetUserId: string;
 }) {
   const router = useRouter();
   const [weeklyHourBudget, setWeeklyHourBudget] = useState(
@@ -81,7 +85,11 @@ export function IdpPanel({
       const res = await fetch("/api/idp/complete", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ catalogItemId: item.catalogItemId, idpItemId: item.id }),
+        body: JSON.stringify({
+          catalogItemId: item.catalogItemId,
+          idpItemId: item.id,
+          targetUserId,
+        }),
       });
       const body = (await res.json()) as { error?: string; evidenceAppended?: number };
       if (!res.ok) {
@@ -100,10 +108,11 @@ export function IdpPanel({
 
   return (
     <div className="space-y-6">
-      <form
-        onSubmit={generatePlan}
-        className="flex flex-wrap items-end gap-4 rounded-lg border border-slate-200 bg-white p-4"
-      >
+      {canGenerate && (
+        <form
+          onSubmit={generatePlan}
+          className="flex flex-wrap items-end gap-4 rounded-lg border border-slate-200 bg-white p-4"
+        >
         <div>
           <label htmlFor="weekly-budget" className="block text-xs font-semibold text-slate-700">
             Weekly Hour Budget
@@ -150,6 +159,7 @@ export function IdpPanel({
           </span>
         </p>
       </form>
+      )}
 
       {notice && (
         <div

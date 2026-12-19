@@ -212,47 +212,58 @@ export function generateConstraintAwareIdp(
   };
 }
 
-/**
- * Sunbird/iGOT-contract webhook payload schema for idempotent sync ingestion.
- */
-export const sunbirdCatalogEventSchema = z.object({
-  idempotencyKey: z.string().trim().min(4).max(128),
-  eventType: z.enum(["COURSE_UPSERT", "BATCH_UPSERT", "COURSE_COMPLETED"]),
-  source: z.enum(["IGOT_KARMAYOGI", "NSSTA_TPAC"]).default("IGOT_KARMAYOGI"),
-  completions: z
+const catalogWebhookItemSchema = z.object({
+  externalId: z.string().trim().min(2).max(64),
+  titleEn: z.string().trim().min(3).max(200),
+  titleHi: z.string().trim().max(200).optional(),
+  provider: z.string().trim().min(2).max(120),
+  description: z.string().trim().max(1000).default(""),
+  durationHours: z.number().positive().max(200),
+  difficultyLevel: z.number().int().min(1).max(5).default(2),
+  prerequisiteCodes: z.array(z.string()).default([]),
+  deliveryFormat: z.string().trim().min(2).max(64).default("SELF_PACED"),
+  competencyMappings: z
     .array(
       z.object({
-        employeeCode: z.string().trim().min(3).max(64),
-        externalId: z.string().trim().min(2).max(64),
-        completedAt: z.string().datetime().optional(),
-      })
-    )
-    .optional(),
-  items: z
-    .array(
-      z.object({
-        externalId: z.string().trim().min(2).max(64),
-        titleEn: z.string().trim().min(3).max(200),
-        titleHi: z.string().trim().max(200).optional(),
-        provider: z.string().trim().min(2).max(120),
-        description: z.string().trim().max(1000).default(""),
-        durationHours: z.number().positive().max(200),
-        difficultyLevel: z.number().int().min(1).max(5).default(2),
-        prerequisiteCodes: z.array(z.string()).default([]),
-        deliveryFormat: z.string().trim().min(2).max(64).default("SELF_PACED"),
-        competencyMappings: z
-          .array(
-            z.object({
-              competencyCode: z.string().trim().min(2).max(64).toUpperCase(),
-              grantsLevel: z.number().int().min(1).max(5),
-              taxonomyTag: z.string().trim().min(2).max(100),
-            })
-          )
-          .default([]),
+        competencyCode: z.string().trim().min(2).max(64).toUpperCase(),
+        grantsLevel: z.number().int().min(1).max(5),
+        taxonomyTag: z.string().trim().min(2).max(100),
       })
     )
     .default([]),
 });
+
+const completionWebhookItemSchema = z.object({
+  employeeCode: z.string().trim().min(3).max(64),
+  externalId: z.string().trim().min(2).max(64),
+  completedAt: z.string().datetime().optional(),
+});
+
+/**
+ * Strict Sunbird/iGOT-contract webhook payload schema using discriminatedUnion:
+ * - COURSE_COMPLETED requires completions (min 1)
+ * - COURSE_UPSERT / BATCH_UPSERT require items (min 1)
+ */
+export const sunbirdCatalogEventSchema = z.discriminatedUnion("eventType", [
+  z.object({
+    idempotencyKey: z.string().trim().min(4).max(128),
+    eventType: z.literal("COURSE_COMPLETED"),
+    source: z.enum(["IGOT_KARMAYOGI", "NSSTA_TPAC"]).default("IGOT_KARMAYOGI"),
+    completions: z.array(completionWebhookItemSchema).min(1),
+  }),
+  z.object({
+    idempotencyKey: z.string().trim().min(4).max(128),
+    eventType: z.literal("COURSE_UPSERT"),
+    source: z.enum(["IGOT_KARMAYOGI", "NSSTA_TPAC"]).default("IGOT_KARMAYOGI"),
+    items: z.array(catalogWebhookItemSchema).min(1),
+  }),
+  z.object({
+    idempotencyKey: z.string().trim().min(4).max(128),
+    eventType: z.literal("BATCH_UPSERT"),
+    source: z.enum(["IGOT_KARMAYOGI", "NSSTA_TPAC"]).default("IGOT_KARMAYOGI"),
+    items: z.array(catalogWebhookItemSchema).min(1),
+  }),
+]);
 
 export type SunbirdCatalogEvent = z.infer<typeof sunbirdCatalogEventSchema>;
 

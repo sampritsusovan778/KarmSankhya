@@ -87,11 +87,24 @@ export async function listCatalogItems(
   });
 }
 
-export async function getActiveIdpPlan(actor: ActorContext) {
-  await assertPermission(actor, "catalog:read", { ownerId: actor.id });
+export async function getActiveIdpPlan(actor: ActorContext, targetUserId?: string) {
+  const subjectId = targetUserId ?? actor.id;
+  const subject = await db.user.findUnique({
+    where: { id: subjectId },
+    include: { division: true },
+  });
+  if (!subject) {
+    throw new Error("Target official not found.");
+  }
+
+  await assertPermission(actor, "catalog:read", {
+    ownerId: subject.id,
+    divisionId: subject.divisionId,
+    cadre: subject.cadre,
+  });
 
   const plan = await db.idpPlan.findFirst({
-    where: { userId: actor.id, isActive: true },
+    where: { userId: subject.id, isActive: true },
     orderBy: { generatedAt: "desc" },
     include: {
       items: {
@@ -366,7 +379,7 @@ export async function ingestIgotWebhookEvent(event: SunbirdCatalogEvent) {
     const competencies = await tx.competency.findMany({ select: { id: true, code: true } });
     const compByCode = new Map(competencies.map((c) => [c.code, c.id]));
 
-    if (event.eventType === "COURSE_COMPLETED" && event.completions?.length) {
+    if (event.eventType === "COURSE_COMPLETED") {
       let processed = 0;
       for (const compEvt of event.completions) {
         const user = await tx.user.findUnique({ where: { employeeCode: compEvt.employeeCode } });

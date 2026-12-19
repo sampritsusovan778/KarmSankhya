@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { computeJobFailureTransition, formatPgVectorLiteral } from "./domain";
+import {
+  STALE_LOCK_TIMEOUT_MS,
+  computeJobFailureTransition,
+  formatPgVectorLiteral,
+  getStaleLockCutoff,
+  isLockStale,
+} from "./domain";
 
 describe("jobs domain: retry/backoff/DEAD_LETTER transitions", () => {
   const baseTime = new Date("2026-12-19T00:00:00.000Z");
@@ -42,5 +48,15 @@ describe("jobs domain: retry/backoff/DEAD_LETTER transitions", () => {
     expect(literal).toBe("[0.1,0.2,0.3]");
     expect(() => formatPgVectorLiteral([0.1, 0.2], 768)).toThrow();
     expect(() => formatPgVectorLiteral([Number.NaN, 0.2, 0.3], 3)).toThrow();
+  });
+
+  it("detects stale RUNNING locks after 5 minutes", () => {
+    const now = new Date("2026-12-19T12:00:00.000Z");
+    const cutoff = getStaleLockCutoff(now);
+    expect(cutoff.getTime()).toBe(now.getTime() - STALE_LOCK_TIMEOUT_MS);
+
+    expect(isLockStale(null, now)).toBe(true);
+    expect(isLockStale(new Date(now.getTime() - 6 * 60 * 1000), now)).toBe(true);
+    expect(isLockStale(new Date(now.getTime() - 2 * 60 * 1000), now)).toBe(false);
   });
 });

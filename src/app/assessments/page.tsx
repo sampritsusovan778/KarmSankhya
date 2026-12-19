@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentSession } from "@/lib/auth/session";
+import { MESSAGES } from "@/lib/i18n/messages";
 import { getActiveLocale } from "@/lib/i18n/server";
 import { listCompetencyOntology } from "@/modules/competency";
 import { getActiveExamQuestions, listTrainingMaterials } from "@/modules/assessment-ai";
@@ -12,6 +13,7 @@ export default async function AssessmentsPage() {
   if (!session) redirect("/login");
 
   const locale = await getActiveLocale(session.preferredLang);
+  const m = MESSAGES[locale];
   const isStaff = session.role === "TRAINER" || session.role === "ADMIN";
 
   const [materials, activeQuestions, competencies] = await Promise.all([
@@ -26,7 +28,7 @@ export default async function AssessmentsPage() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Governed Assessments &amp; Training Materials
+              {m.headingAssessments}
             </h1>
             <p className="mt-1 text-sm text-slate-600">
               Only SME-reviewed <code className="font-mono text-xs">ACTIVE</code> items appear in
@@ -38,14 +40,14 @@ export default async function AssessmentsPage() {
               href="/assessments/exam"
               className="rounded bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-950"
             >
-              Take Active Assessment ({activeQuestions.length})
+              {m.actionTakeExam} ({activeQuestions.length})
             </Link>
             {isStaff && (
               <Link
                 href="/assessments/review"
                 className="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100"
               >
-                SME Review Queue
+                {m.actionSmeQueue}
               </Link>
             )}
           </div>

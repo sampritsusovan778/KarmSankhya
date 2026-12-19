@@ -2,6 +2,7 @@ import { parseOffice } from "officeparser";
 import type { ProvenanceChunk, SupportedSourceType } from "./types";
 
 const TARGET_CHUNK_CHARS = 700;
+const MAX_CHUNK_CHARS = 850;
 
 export class DocumentParseError extends Error {
   constructor(message: string) {
@@ -14,6 +15,63 @@ function estimateTokens(text: string): number {
   return Math.max(1, Math.ceil(text.length / 4));
 }
 
+/**
+ * Deterministically splits an oversized block (> TARGET_CHUNK_CHARS) on sentence
+ * or word boundaries so no single chunk ever exceeds MAX_CHUNK_CHARS (except an
+ * unbroken token longer than MAX_CHUNK_CHARS).
+ */
+function splitOversizedText(text: string): string[] {
+  if (text.length <= MAX_CHUNK_CHARS) return [text];
+
+  const sentences = text.split(/(?<=[.!?])\s+/).filter((s) => s.length > 0);
+  const pieces: string[] = [];
+  let current = "";
+
+  const pushWordSplit = (longSegment: string) => {
+    const words = longSegment.split(/\s+/).filter((w) => w.length > 0);
+    let line = "";
+    for (const word of words) {
+      if (line.length > 0 && line.length + word.length + 1 > MAX_CHUNK_CHARS) {
+        pieces.push(line);
+        line = "";
+      }
+      if (word.length > MAX_CHUNK_CHARS) {
+        if (line.length > 0) {
+          pieces.push(line);
+          line = "";
+        }
+        for (let i = 0; i < word.length; i += MAX_CHUNK_CHARS) {
+          pieces.push(word.slice(i, i + MAX_CHUNK_CHARS));
+        }
+      } else {
+        line = line.length > 0 ? `${line} ${word}` : word;
+      }
+    }
+    if (line.length > 0) pieces.push(line);
+  };
+
+  for (const sentence of sentences) {
+    if (sentence.length > MAX_CHUNK_CHARS) {
+      if (current.length > 0) {
+        pieces.push(current);
+        current = "";
+      }
+      pushWordSplit(sentence);
+      continue;
+    }
+
+    if (current.length > 0 && current.length + sentence.length + 1 > TARGET_CHUNK_CHARS) {
+      pieces.push(current);
+      current = sentence;
+    } else {
+      current = current.length > 0 ? `${current} ${sentence}` : sentence;
+    }
+  }
+  if (current.length > 0) pieces.push(current);
+
+  return pieces;
+}
+
 function splitIntoParagraphChunks(
   rawText: string,
   sourceType: SupportedSourceType,
@@ -23,7 +81,8 @@ function splitIntoParagraphChunks(
     .replace(/\r\n/g, "\n")
     .split(/\n{2,}/)
     .map((p) => p.replace(/\s+/g, " ").trim())
-    .filter((p) => p.length > 0);
+    .filter((p) => p.length > 0)
+    .flatMap((p) => splitOversizedText(p));
 
   const chunks: ProvenanceChunk[] = [];
   let buffer = "";
@@ -94,9 +153,15 @@ function extractTextFromOfficeResult(result: unknown): string {
   return "";
 }
 
+function getFileExtension(fileName: string): string {
+  const idx = fileName.lastIndexOf(".");
+  return idx >= 0 ? fileName.slice(idx).toLowerCase() : "";
+}
+
 /**
  * Real binary document parser supporting PDF, DOCX, PPTX (via officeparser)
- * and UTF-8 TXT/VTT transcripts. Fails explicitly on unsupported formats or empty text.
+ * and UTF-8 TXT/VTT transcripts. Enforces strict extension-to-sourceType matching
+ * and fails explicitly with DocumentParseError on corruption or mismatch.
  */
 export async function parseDocumentBuffer(
   buffer: Buffer,
@@ -107,20 +172,38 @@ export async function parseDocumentBuffer(
     throw new DocumentParseError(`Uploaded file "${fileName}" is empty.`);
   }
 
-  const lower = fileName.toLowerCase();
-  const isTranscript =
-    sourceType === "TRANSCRIPT" || lower.endsWith(".txt") || lower.endsWith(".vtt");
+  const ext = getFileExtension(fileName);
+  const binaryExtMap: Record<Exclude<SupportedSourceType, "TRANSCRIPT">, string> = {
+    PDF: ".pdf",
+    DOCX: ".docx",
+    PPTX: ".pptx",
+  };
 
   let extractedText = "";
-  if (isTranscript) {
+  if (sourceType === "TRANSCRIPT") {
+    if (ext !== ".txt" && ext !== ".vtt") {
+      throw new DocumentParseError(
+        `Extension mismatch: "${fileName}" cannot be parsed as TRANSCRIPT. Upload .txt or .vtt.`
+      );
+    }
     extractedText = buffer.toString("utf8");
-  } else if (lower.endsWith(".pdf") || lower.endsWith(".docx") || lower.endsWith(".pptx")) {
-    const raw = await parseOffice(buffer);
-    extractedText = extractTextFromOfficeResult(raw);
   } else {
-    throw new DocumentParseError(
-      `Unsupported file format for "${fileName}". Upload .pdf, .docx, .pptx, .txt, or .vtt.`
-    );
+    const expectedExt = binaryExtMap[sourceType];
+    if (ext !== expectedExt) {
+      throw new DocumentParseError(
+        `Extension mismatch: expected "${expectedExt}" for sourceType ${sourceType}, received "${fileName}".`
+      );
+    }
+    try {
+      const raw = await parseOffice(buffer);
+      extractedText = extractTextFromOfficeResult(raw);
+    } catch (error) {
+      throw new DocumentParseError(
+        `Failed to parse ${sourceType} file "${fileName}": ${
+          error instanceof Error ? error.message : "Corrupted or unreadable document."
+        }`
+      );
+    }
   }
 
   if (extractedText.trim().length < 20) {

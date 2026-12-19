@@ -120,6 +120,21 @@ describe("catalog-igot domain: DAG validation & IDP planner", () => {
       ],
     });
     expect(valid.success).toBe(true);
-    expect(valid.data?.items[0]?.competencyMappings[0]?.competencyCode).toBe("STAT-101");
+    if (valid.success && valid.data.eventType !== "COURSE_COMPLETED") {
+      expect(valid.data.items[0]?.competencyMappings[0]?.competencyCode).toBe("STAT-101");
+    }
+
+    const emptyCompleted = sunbirdCatalogEventSchema.safeParse({
+      idempotencyKey: "evt-empty-001",
+      eventType: "COURSE_COMPLETED",
+      completions: [],
+    });
+    expect(emptyCompleted.success).toBe(false);
+
+    const missingItems = sunbirdCatalogEventSchema.safeParse({
+      idempotencyKey: "evt-missing-001",
+      eventType: "COURSE_UPSERT",
+    });
+    expect(missingItems.success).toBe(false);
   });
 });

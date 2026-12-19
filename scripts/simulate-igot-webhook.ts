@@ -5,9 +5,20 @@
  *   npx tsx scripts/simulate-igot-webhook.ts complete MOSPI-OFF-001 IGOT-DGOV-101
  */
 const BASE_URL = process.env.SANKHYA_BASE_URL ?? "http://localhost:3000";
-const WEBHOOK_SECRET = process.env.IGOT_WEBHOOK_SECRET ?? "dev-igot-webhook-secret";
+
+function requireWebhookSecret(): string {
+  const secret = process.env.IGOT_WEBHOOK_SECRET;
+  if (!secret) {
+    console.error(
+      "Error: IGOT_WEBHOOK_SECRET environment variable is required. Set it in your shell or load .env before running this script."
+    );
+    process.exit(1);
+  }
+  return secret;
+}
 
 async function main() {
+  const webhookSecret = requireWebhookSecret();
   const mode = process.argv[2] ?? "catalog";
   const key = `sim-${mode}-${Date.now()}`;
 
@@ -54,7 +65,7 @@ async function main() {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "x-igot-webhook-secret": WEBHOOK_SECRET,
+      "x-igot-webhook-secret": webhookSecret,
     },
     body: JSON.stringify(payload),
   });

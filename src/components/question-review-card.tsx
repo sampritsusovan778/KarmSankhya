@@ -88,7 +88,7 @@ export function QuestionReviewCard({
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {item.status !== "RETIRED" && (
+          {(item.status === "DRAFT" || item.status === "APPROVED") && (
             <button
               type="button"
               onClick={() => setEditing((prev) => !prev)}
@@ -138,6 +138,16 @@ export function QuestionReviewCard({
             placeholder="Cite rubric check, wording fix, or retirement reason"
             className="block w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
           />
+          <div className="flex justify-end pt-1">
+            <button
+              type="button"
+              disabled={busy || stem.trim().length < 10}
+              onClick={() => transition(item.status)}
+              className="rounded bg-blue-900 px-3 py-1 text-xs font-semibold text-white hover:bg-blue-950 disabled:opacity-60"
+            >
+              Save Draft Edits
+            </button>
+          </div>
         </div>
       ) : (
         <p className="text-sm font-semibold text-slate-900">{item.stem}</p>

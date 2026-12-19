@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentSession } from "@/lib/auth/session";
+import { MESSAGES } from "@/lib/i18n/messages";
 import { getActiveLocale } from "@/lib/i18n/server";
 import { getUserGapReport, listOfficialsForSelect } from "@/modules/competency";
 import { AppShell } from "@/components/app-shell";
@@ -28,6 +29,7 @@ export default async function GapsPage({
   if (!session) redirect("/login");
 
   const locale = await getActiveLocale(session.preferredLang);
+  const m = MESSAGES[locale];
   const params = await searchParams;
   const targetUserId =
     session.role === "ADMIN" || session.role === "TRAINER" ? params.userId : session.id;
@@ -44,7 +46,7 @@ export default async function GapsPage({
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Skill Gap Analysis &amp; Baseline Diagnostics
+            {m.headingGaps}
           </h1>
           <p className="mt-1 text-sm text-slate-600">
             Deterministic benchmark evaluation for{" "}

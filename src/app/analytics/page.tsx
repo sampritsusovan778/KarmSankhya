@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getCurrentSession } from "@/lib/auth/session";
+import { MESSAGES } from "@/lib/i18n/messages";
 import { getActiveLocale } from "@/lib/i18n/server";
 import {
   getAdminDashboardData,
@@ -13,6 +14,7 @@ export default async function AnalyticsPage() {
   if (!session) redirect("/login");
 
   const locale = await getActiveLocale(session.preferredLang);
+  const m = MESSAGES[locale];
 
   const [learner, trainer, admin] = await Promise.all([
     getLearnerDashboardData(session),
@@ -27,7 +29,7 @@ export default async function AnalyticsPage() {
       <div className="space-y-8">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Workforce Readiness &amp; Role Analytics
+            {m.headingAnalytics}
           </h1>
           <p className="mt-1 text-sm text-slate-600">
             Live PostgreSQL metrics scoped to {session.role} ({session.divisionCode} ·{" "}

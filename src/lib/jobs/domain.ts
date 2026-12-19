@@ -1,8 +1,33 @@
+export const STALE_LOCK_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
+
 export interface JobFailureTransition {
   nextStatus: "PENDING" | "DEAD_LETTER";
   attempts: number;
   runAfter: Date;
   lastError: string;
+}
+
+/**
+ * Pure helper computing the cutoff timestamp before which a RUNNING job lock
+ * is considered stale and eligible for reclamation.
+ */
+export function getStaleLockCutoff(
+  now: Date = new Date(),
+  timeoutMs: number = STALE_LOCK_TIMEOUT_MS
+): Date {
+  return new Date(now.getTime() - timeoutMs);
+}
+
+/**
+ * Pure predicate indicating whether a RUNNING job lock has expired.
+ */
+export function isLockStale(
+  lockedAt: Date | null,
+  now: Date = new Date(),
+  timeoutMs: number = STALE_LOCK_TIMEOUT_MS
+): boolean {
+  if (lockedAt === null) return true;
+  return lockedAt.getTime() < getStaleLockCutoff(now, timeoutMs).getTime();
 }
 
 /**

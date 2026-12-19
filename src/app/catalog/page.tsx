@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentSession } from "@/lib/auth/session";
+import { MESSAGES } from "@/lib/i18n/messages";
 import { getActiveLocale } from "@/lib/i18n/server";
 import { listCatalogItems } from "@/modules/catalog-igot";
 import { AppShell } from "@/components/app-shell";
@@ -10,6 +11,7 @@ export default async function CatalogPage() {
   if (!session) redirect("/login");
 
   const locale = await getActiveLocale(session.preferredLang);
+  const m = MESSAGES[locale];
   const items = await listCatalogItems(session);
 
   return (
@@ -18,7 +20,7 @@ export default async function CatalogPage() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Unified Learning Catalog (iGOT &amp; NSSTA TPAC)
+              {m.headingCatalog}
             </h1>
             <p className="mt-1 text-sm text-slate-600">
               Normalized registry of iGOT Karmayogi self-paced modules and NSSTA TPAC scheduled
@@ -31,14 +33,14 @@ export default async function CatalogPage() {
                 href="/catalog/sync"
                 className="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100"
               >
-                Sync &amp; Job Console
+                {m.actionSyncConsole}
               </Link>
             )}
             <Link
               href="/idp"
               className="rounded bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-950"
             >
-              Open My IDP
+              {m.actionOpenIdp}
             </Link>
           </div>
         </div>

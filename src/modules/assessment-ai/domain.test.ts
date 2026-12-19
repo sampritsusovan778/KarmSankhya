@@ -39,18 +39,40 @@ describe("assessment-ai domain: item telemetry (p-value & discrimination)", () =
 });
 
 describe("assessment-ai domain: deriveCompetencyLevelsFromExam", () => {
-  it("maps per-competency accuracy deterministically to L1–L4", () => {
+  it("caps derivedLevel at L2 when fewer than 3 questions are evaluated", () => {
     const derived = deriveCompetencyLevelsFromExam([
-      { competencyId: "c-a", isCorrect: true },
-      { competencyId: "c-a", isCorrect: true }, // 100% -> L4
-      { competencyId: "c-b", isCorrect: true },
-      { competencyId: "c-b", isCorrect: false }, // 50% -> L2
-      { competencyId: "c-c", isCorrect: false }, // 0% -> L1
+      { competencyId: "c-short", isCorrect: true },
+      { competencyId: "c-short", isCorrect: true }, // 2/2 = 100% -> capped to L2
+      { competencyId: "c-zero", isCorrect: false }, // 0/1 -> L1
     ]);
 
     const byId = new Map(derived.map((d) => [d.competencyId, d]));
-    expect(byId.get("c-a")?.derivedLevel).toBe(4);
-    expect(byId.get("c-b")?.derivedLevel).toBe(2);
-    expect(byId.get("c-c")?.derivedLevel).toBe(1);
+    expect(byId.get("c-short")?.derivedLevel).toBe(2);
+    expect(byId.get("c-short")?.cappedByMinItems).toBe(true);
+    expect(byId.get("c-zero")?.derivedLevel).toBe(1);
+  });
+
+  it("awards L4 when at least 3 questions are answered accurately for the full active set", () => {
+    const derived = deriveCompetencyLevelsFromExam(
+      [
+        { competencyId: "c-full", isCorrect: true },
+        { competencyId: "c-full", isCorrect: true },
+        { competencyId: "c-full", isCorrect: true },
+      ],
+      new Map([["c-full", 3]])
+    );
+    expect(derived[0]?.derivedLevel).toBe(4);
+    expect(derived[0]?.cappedByMinItems).toBe(false);
+
+    const incomplete = deriveCompetencyLevelsFromExam(
+      [
+        { competencyId: "c-full", isCorrect: true },
+        { competencyId: "c-full", isCorrect: true },
+        { competencyId: "c-full", isCorrect: true },
+      ],
+      new Map([["c-full", 5]])
+    );
+    expect(incomplete[0]?.derivedLevel).toBe(2);
+    expect(incomplete[0]?.cappedByMinItems).toBe(true);
   });
 });
