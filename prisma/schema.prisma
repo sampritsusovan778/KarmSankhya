@@ -516,21 +516,26 @@ model QuestionBankItem {
 }
 
 model AssessmentAttempt {
-  id               String   @id @default(cuid())
+  id               String    @id @default(cuid())
   userId           String
   title            String
-  questionCount    Int
-  correctCount     Int
-  scorePercent     Float
-  responses        Json
-  proctored        Boolean  @default(true)
-  violationCount   Int      @default(0)
-  autoSubmitted    Boolean  @default(false)
+  status           String    @default("SUBMITTED")
+  startedAt        DateTime  @default(now())
+  durationMinutes  Int       @default(15)
+  questionOrder    Json?
+  questionCount    Int       @default(0)
+  correctCount     Int       @default(0)
+  scorePercent     Float     @default(0)
+  responses        Json?
+  proctored        Boolean   @default(true)
+  violationCount   Int       @default(0)
+  autoSubmitted    Boolean   @default(false)
   proctoringEvents Json?
-  proctoringStatus String   @default("CLEAN")
-  submittedAt      DateTime @default(now())
+  proctoringStatus String    @default("CLEAN")
+  submittedAt      DateTime?
 
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   @@index([userId, submittedAt])
+  @@index([status, proctoringStatus])
 }

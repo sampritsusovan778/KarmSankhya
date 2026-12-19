@@ -53,7 +53,7 @@ export async function getLearnerDashboardData(actor: ActorContext) {
       id: a.id,
       title: a.title,
       scorePercent: a.scorePercent,
-      submittedAt: a.submittedAt.toISOString(),
+      submittedAt: (a.submittedAt ?? a.startedAt).toISOString(),
     })),
     diagnosticAttempts: diagnosticAttempts.map((d) => ({
       id: d.id,

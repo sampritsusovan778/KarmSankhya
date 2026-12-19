@@ -15,6 +15,7 @@
 - [x] **Phase 9: Active PostgreSQL Job Queue & Real `pgvector` Retrieval** — Transactional `JobQueue` worker with retry/backoff/`DEAD_LETTER`, `POST /api/jobs/process` (Admin/`CRON_SECRET`), `EMBED_CHUNKS` writing 768-dim vectors, and pgvector cosine similarity retrieval with explicit lexical fallback mode.
 - [x] **Phase 10: Admin Integration Console, Complete Trainer Analytics & Full EN/HI i18n** — Admin `/catalog/sync` console, Trainer `recentJobs` / cohort weak areas / telemetry health summary, and full EN/HI i18n message coverage with clean `AppShell`.
 - [x] **Phase 11: End-to-End Verification & `.planning/` Sync** — Expanded Vitest coverage for security/parsing/jobs/exam-scoring/pgvector, full verification gate report (`typecheck`, `lint`, `test`, `build`), and `.planning/` sync.
+- [x] **Phase 15: Client-Side AI-Proctored MCQ Assessment Engine (VidyaSathi Architecture)** — Upgrade existing Phase 14 proctoring with `@mediapipe/tasks-vision` BlazeFace short-range `FaceDetector`, canvas bounding-box PiP overlay, multi-frame debounce (`3` consecutive bad checks + cooldown), persisted `startedAt` / `durationMinutes` / `questionOrder`, dedicated `start` / `violation` / `submit` / `attempts` endpoints with server-side timer validation, `useFaceProctor` + `useExamLockdown` hooks, and Reviewer/Admin Integrity Dashboard with clickable Violation Log drawer.
 
 ## Phase Details
 
@@ -84,6 +85,7 @@
 | 9. Active PostgreSQL Job Queue & Real `pgvector` Retrieval | 1/1 | Complete |
 | 10. Admin Integration Console, Complete Trainer Analytics & Full EN/HI i18n | 1/1 | Complete |
 | 11. End-to-End Verification & `.planning/` Sync | 1/1 | Complete |
+| 15. Client-Side AI-Proctored MCQ Assessment Engine (VidyaSathi Architecture) | 1/1 | Complete (local commit) |
 
 ---
 *Last updated: 2026-12-19*

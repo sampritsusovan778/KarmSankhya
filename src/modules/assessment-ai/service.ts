@@ -13,8 +13,11 @@ import {
   deriveCompetencyLevelsFromExam,
   evaluateProctoringStatus,
   generatedMcqSchema,
+  isAttemptOvertime,
+  shuffleQuestionIds,
   type ItemAttemptObservation,
   type ProctoringEvent,
+  type ProctoringEventType,
   type QuestionStatus,
 } from "./domain";
 
@@ -435,7 +438,7 @@ export async function submitGovernedExam(
         proctored: true,
         violationCount: proctoring.violationCount,
         autoSubmitted: proctoring.status === "AUTO_SUBMITTED",
-        proctoringEvents: input.proctoringEvents ?? [],
+        proctoringEvents: JSON.parse(JSON.stringify(input.proctoringEvents ?? [])),
         proctoringStatus: proctoring.status,
         submittedAt: observedAt,
       },
@@ -559,4 +562,458 @@ export async function getQuestionItemTelemetry(actor: ActorContext) {
   }
 
   return computeItemTelemetry(observations);
+}
+
+function parseJsonStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === "string");
+}
+
+function parseProctoringEventsArray(value: unknown): ProctoringEvent[] {
+  if (!Array.isArray(value)) return [];
+  const out: ProctoringEvent[] = [];
+  for (const item of value) {
+    if (
+      item !== null &&
+      typeof item === "object" &&
+      "type" in item &&
+      "timestamp" in item &&
+      typeof item.type === "string" &&
+      typeof item.timestamp === "string"
+    ) {
+      out.push({
+        type: item.type as ProctoringEventType,
+        timestamp: item.timestamp,
+        detail:
+          "detail" in item && typeof item.detail === "string"
+            ? item.detail
+            : "message" in item && typeof item.message === "string"
+              ? item.message
+              : "",
+        message: "message" in item && typeof item.message === "string" ? item.message : undefined,
+        strikeNumber:
+          "strikeNumber" in item && typeof item.strikeNumber === "number"
+            ? item.strikeNumber
+            : undefined,
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Starts (or resumes an existing IN_PROGRESS) proctored assessment attempt:
+ * - Persists server `startedAt`, `durationMinutes`, and shuffled `questionOrder`.
+ * - Returns ONLY sanitized ACTIVE questions (NEVER exposes `correctIndex` or `explanations`).
+ */
+export async function startProctoredExamAttempt(
+  actor: ActorContext,
+  input: { title?: string; durationMinutes?: number }
+) {
+  await assertPermission(actor, "assessment:take", { ownerId: actor.id });
+
+  const activeQuestions = await db.questionBankItem.findMany({
+    where: { status: "ACTIVE" },
+    include: { competency: { select: { code: true, nameEn: true } } },
+    orderBy: { createdAt: "asc" },
+  });
+
+  if (activeQuestions.length === 0) {
+    throw new Error("No ACTIVE assessment questions are currently published.");
+  }
+
+  const existing = await db.assessmentAttempt.findFirst({
+    where: { userId: actor.id, status: "IN_PROGRESS" },
+    orderBy: { startedAt: "desc" },
+  });
+
+  const qById = new Map(activeQuestions.map((q) => [q.id, q]));
+
+  let attempt = existing;
+  let orderedIds: string[] = [];
+
+  if (existing) {
+    const savedOrder = parseJsonStringArray(existing.questionOrder).filter((id) => qById.has(id));
+    if (savedOrder.length > 0) {
+      orderedIds = savedOrder;
+    } else {
+      orderedIds = shuffleQuestionIds(activeQuestions.map((q) => q.id));
+    }
+  } else {
+    orderedIds = shuffleQuestionIds(activeQuestions.map((q) => q.id));
+    const durationMinutes =
+      input.durationMinutes ?? Math.max(5, orderedIds.length * 2);
+
+    attempt = await db.$transaction(async (tx) => {
+      const created = await tx.assessmentAttempt.create({
+        data: {
+          userId: actor.id,
+          title: input.title ?? "SME-Governed Proctored Assessment",
+          status: "IN_PROGRESS",
+          startedAt: new Date(),
+          durationMinutes,
+          questionOrder: orderedIds,
+          questionCount: orderedIds.length,
+          correctCount: 0,
+          scorePercent: 0,
+          proctored: true,
+          violationCount: 0,
+          autoSubmitted: false,
+          proctoringEvents: [],
+          proctoringStatus: "CLEAN",
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorId: actor.id,
+          actorEmail: actor.email,
+          actorRole: actor.role,
+          action: "GOVERNANCE_TRANSITION",
+          entityType: "AssessmentAttempt",
+          entityId: created.id,
+          divisionId: actor.divisionId,
+          cadre: actor.cadre,
+          reason: `Started proctored attempt (${orderedIds.length} shuffled questions, ${durationMinutes} min)`,
+        },
+      });
+
+      return created;
+    });
+  }
+
+  const sanitizedQuestions = orderedIds
+    .map((id) => qById.get(id))
+    .filter((q): q is NonNullable<typeof q> => q !== undefined)
+    .map((q) => ({
+      id: q.id,
+      competencyCode: q.competency.code,
+      bloomsLevel: q.bloomsLevel,
+      stem: q.stem,
+      options: parseStringArray(q.options),
+      citationLabel: q.citationLabel,
+    }));
+
+  const elapsedSec = Math.max(
+    0,
+    Math.floor((Date.now() - attempt!.startedAt.getTime()) / 1000)
+  );
+  const remainingSeconds = Math.max(0, attempt!.durationMinutes * 60 - elapsedSec);
+
+  return {
+    attemptId: attempt!.id,
+    title: attempt!.title,
+    startedAt: attempt!.startedAt.toISOString(),
+    durationMinutes: attempt!.durationMinutes,
+    remainingSeconds,
+    strikeCount: attempt!.violationCount,
+    proctoringStatus: attempt!.proctoringStatus,
+    questions: sanitizedQuestions,
+  };
+}
+
+/**
+ * Appends a structured proctoring violation event to an IN_PROGRESS attempt,
+ * increments authoritative `violationCount` (strikeCount), and updates `proctoringStatus`.
+ */
+export async function logExamViolation(
+  actor: ActorContext,
+  input: {
+    attemptId: string;
+    type: ProctoringEventType;
+    message: string;
+    metadata?: Record<string, unknown>;
+  }
+) {
+  await assertPermission(actor, "assessment:take", { ownerId: actor.id });
+
+  return db.$transaction(async (tx) => {
+    const attempt = await tx.assessmentAttempt.findUnique({
+      where: { id: input.attemptId },
+    });
+    if (!attempt || attempt.userId !== actor.id) {
+      throw new Error("Attempt not found or unauthorized.");
+    }
+    if (attempt.status !== "IN_PROGRESS") {
+      return {
+        attemptId: attempt.id,
+        strikeCount: attempt.violationCount,
+        proctoringStatus: attempt.proctoringStatus,
+        shouldAutoSubmit: attempt.violationCount >= 3,
+      };
+    }
+
+    const existingEvents = parseProctoringEventsArray(attempt.proctoringEvents);
+    const nextStrikeNumber = existingEvents.length + 1;
+    const newEvent: ProctoringEvent = {
+      type: input.type,
+      timestamp: new Date().toISOString(),
+      detail: input.message,
+      message: input.message,
+      strikeNumber: nextStrikeNumber,
+      metadata: input.metadata,
+    };
+
+    const allEvents = [...existingEvents, newEvent];
+    const evalResult = evaluateProctoringStatus(allEvents, 3, false);
+
+    const updated = await tx.assessmentAttempt.update({
+      where: { id: attempt.id },
+      data: {
+        violationCount: evalResult.violationCount,
+        proctoringStatus: evalResult.status,
+        proctoringEvents: JSON.parse(JSON.stringify(allEvents)),
+      },
+    });
+
+    await tx.auditLog.create({
+      data: {
+        actorId: actor.id,
+        actorEmail: actor.email,
+        actorRole: actor.role,
+        action: "MANUAL_OVERRIDE",
+        entityType: "AssessmentViolation",
+        entityId: updated.id,
+        divisionId: actor.divisionId,
+        cadre: actor.cadre,
+        reason: `Strike ${evalResult.violationCount}/3 (${input.type}): ${input.message}`,
+      },
+    });
+
+    return {
+      attemptId: updated.id,
+      strikeCount: updated.violationCount,
+      proctoringStatus: updated.proctoringStatus,
+      shouldAutoSubmit: evalResult.violationCount >= 3,
+      event: newEvent,
+    };
+  });
+}
+
+/**
+ * Server-authoritative submission for an IN_PROGRESS attempt:
+ * - Re-checks `now - startedAt <= durationMinutes + graceSeconds`.
+ * - Grades strictly server-side.
+ * - Marks AUTO_SUBMITTED if triggered by 3 strikes or timer expiry.
+ */
+export async function submitProctoredExamAttempt(
+  actor: ActorContext,
+  input: {
+    attemptId?: string;
+    title: string;
+    reason?: string;
+    autoSubmitted?: boolean;
+    proctoringEvents?: ProctoringEvent[];
+    answers: Array<{ questionId: string; selectedIndex: number }>;
+  }
+) {
+  await assertPermission(actor, "assessment:take", { ownerId: actor.id });
+
+  if (!input.attemptId) {
+    return submitGovernedExam(actor, input);
+  }
+
+  return db.$transaction(async (tx) => {
+    const attempt = await tx.assessmentAttempt.findUnique({
+      where: { id: input.attemptId },
+    });
+    if (!attempt || attempt.userId !== actor.id) {
+      throw new Error("Attempt not found or unauthorized.");
+    }
+    if (attempt.status !== "IN_PROGRESS") {
+      throw new Error("This assessment attempt has already been submitted.");
+    }
+
+    const now = new Date();
+    const timerCheck = isAttemptOvertime(attempt.startedAt, attempt.durationMinutes, now, 30);
+    const persistedEvents = parseProctoringEventsArray(attempt.proctoringEvents);
+    const mergedEvents = [...persistedEvents];
+    if (timerCheck.isOvertime) {
+      mergedEvents.push({
+        type: "TIMER_EXPIRED",
+        timestamp: now.toISOString(),
+        detail: `Submitted after allowed window (${timerCheck.elapsedSeconds}s > ${timerCheck.allowedSeconds}s).`,
+        message: "Server-side timer expired.",
+        strikeNumber: mergedEvents.length + 1,
+      });
+    }
+
+    const isAuto =
+      Boolean(input.autoSubmitted) ||
+      timerCheck.isOvertime ||
+      input.reason === "MAX_STRIKES_AUTO_SUBMIT" ||
+      mergedEvents.length >= 3;
+
+    const proctoring = evaluateProctoringStatus(mergedEvents, 3, isAuto);
+
+    const orderedIds = parseJsonStringArray(attempt.questionOrder);
+    const questionIds = orderedIds.length > 0 ? orderedIds : input.answers.map((a) => a.questionId);
+    const questions = await tx.questionBankItem.findMany({
+      where: { id: { in: questionIds }, status: "ACTIVE" },
+      include: { competency: { select: { id: true, code: true, validityMonths: true } } },
+    });
+    if (questions.length === 0) {
+      throw new Error("No ACTIVE questions found for submission.");
+    }
+
+    const answerMap = new Map(input.answers.map((a) => [a.questionId, a.selectedIndex]));
+    let correctCount = 0;
+
+    const breakdown = questions.map((q) => {
+      const selectedIndex = answerMap.get(q.id) ?? -1;
+      const isCorrect = selectedIndex === q.correctIndex;
+      if (isCorrect) correctCount += 1;
+      return {
+        questionId: q.id,
+        competencyId: q.competencyId,
+        selectedIndex,
+        correctIndex: q.correctIndex,
+        isCorrect,
+        explanations: parseStringArray(q.explanations),
+        citationLabel: q.citationLabel,
+      };
+    });
+
+    const scorePercent = Number(((correctCount / questions.length) * 100).toFixed(1));
+    const finalStatus = proctoring.status === "AUTO_SUBMITTED" ? "AUTO_SUBMITTED" : "SUBMITTED";
+
+    await tx.assessmentAttempt.update({
+      where: { id: attempt.id },
+      data: {
+        status: finalStatus,
+        questionCount: questions.length,
+        correctCount,
+        scorePercent,
+        responses: breakdown,
+        violationCount: proctoring.violationCount,
+        autoSubmitted: proctoring.status === "AUTO_SUBMITTED",
+        proctoringEvents: JSON.parse(JSON.stringify(mergedEvents)),
+        proctoringStatus: proctoring.status,
+        submittedAt: now,
+      },
+    });
+
+    const derivedEvidence: Array<{ competencyCode: string; derivedLevel: number; scorePercent: number }> = [];
+    if (!proctoring.shouldWithholdEvidence) {
+      const compScores = deriveCompetencyLevelsFromExam(
+        breakdown.map((b) => ({ competencyId: b.competencyId, isCorrect: b.isCorrect })),
+        new Map(
+          (
+            await tx.questionBankItem.groupBy({
+              by: ["competencyId"],
+              where: {
+                status: "ACTIVE",
+                competencyId: { in: Array.from(new Set(questions.map((q) => q.competencyId))) },
+              },
+              _count: { id: true },
+            })
+          ).map((row) => [row.competencyId, row._count.id])
+        )
+      );
+      const compMeta = new Map(questions.map((q) => [q.competencyId, q.competency]));
+      for (const cs of compScores) {
+        const meta = compMeta.get(cs.competencyId);
+        if (!meta) continue;
+        await tx.competencyEvidence.create({
+          data: {
+            userId: actor.id,
+            competencyId: cs.competencyId,
+            source: "DIAGNOSTIC",
+            level: cs.derivedLevel,
+            weight: SOURCE_WEIGHTS.DIAGNOSTIC,
+            confidence: SOURCE_BASE_CONFIDENCE.DIAGNOSTIC,
+            referenceId: attempt.id,
+            notes: `Proctored assessment "${attempt.title}" (${cs.correctCount}/${cs.questionCount}, ${cs.scorePercent}%) [${proctoring.status}]`,
+            observedAt: now,
+            expiresAt: computeExpiryDate(now, meta.validityMonths),
+          },
+        });
+        derivedEvidence.push({
+          competencyCode: meta.code,
+          derivedLevel: cs.derivedLevel,
+          scorePercent: cs.scorePercent,
+        });
+      }
+    }
+
+    await tx.auditLog.create({
+      data: {
+        actorId: actor.id,
+        actorEmail: actor.email,
+        actorRole: actor.role,
+        action: "ASSESSMENT_SUBMITTED",
+        entityType: "AssessmentAttempt",
+        entityId: attempt.id,
+        divisionId: actor.divisionId,
+        cadre: actor.cadre,
+        reason: `Submitted attempt ${attempt.id} (${correctCount}/${questions.length}, ${scorePercent}%, status=${proctoring.status}, overtime=${timerCheck.isOvertime})`,
+        metadata: {
+          proctoringStatus: proctoring.status,
+          violationCount: proctoring.violationCount,
+          overtime: timerCheck.isOvertime,
+          evidenceWithheld: proctoring.shouldWithholdEvidence,
+          derivedEvidence,
+        },
+      },
+    });
+
+    return {
+      attemptId: attempt.id,
+      questionCount: questions.length,
+      correctCount,
+      scorePercent,
+      proctoringStatus: proctoring.status,
+      violationCount: proctoring.violationCount,
+      autoSubmitted: proctoring.status === "AUTO_SUBMITTED",
+      overtimeFlagged: timerCheck.isOvertime,
+      derivedEvidence,
+      breakdown,
+    };
+  });
+}
+
+/**
+ * Reviewer / Trainer / Admin monitoring query returning assessment attempts
+ * with integrity status badge, strikeCount, and ordered violationLogs.
+ */
+export async function listAssessmentAttemptsForReview(actor: ActorContext) {
+  await assertPermission(actor, "assessment:review", { divisionId: actor.divisionId });
+
+  const where =
+    actor.role === "ADMIN" ? {} : { user: { divisionId: actor.divisionId } };
+
+  const attempts = await db.assessmentAttempt.findMany({
+    where,
+    include: {
+      user: {
+        select: {
+          fullName: true,
+          employeeCode: true,
+          cadre: true,
+          division: { select: { code: true } },
+        },
+      },
+    },
+    orderBy: [{ submittedAt: "desc" }, { startedAt: "desc" }],
+    take: 50,
+  });
+
+  return attempts.map((a) => ({
+    id: a.id,
+    title: a.title,
+    status: a.status,
+    candidateName: a.user.fullName,
+    employeeCode: a.user.employeeCode,
+    divisionCode: a.user.division.code,
+    cadre: a.user.cadre,
+    scorePercent: a.scorePercent,
+    correctCount: a.correctCount,
+    questionCount: a.questionCount,
+    strikeCount: a.violationCount,
+    proctoringStatus: a.proctoringStatus,
+    autoSubmitted: a.autoSubmitted,
+    startedAt: a.startedAt.toISOString(),
+    submittedAt: a.submittedAt ? a.submittedAt.toISOString() : null,
+    violationLogs: parseProctoringEventsArray(a.proctoringEvents),
+  }));
 }

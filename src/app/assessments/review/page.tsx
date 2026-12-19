@@ -6,9 +6,11 @@ import { MESSAGES } from "@/lib/i18n/messages";
 import { getActiveLocale } from "@/lib/i18n/server";
 import {
   getQuestionItemTelemetry,
+  listAssessmentAttemptsForReview,
   listQuestionBankForReview,
 } from "@/modules/assessment-ai";
 import { AppShell } from "@/components/app-shell";
+import { IntegrityAttemptsTable } from "@/components/integrity-attempts-table";
 import { QuestionReviewCard } from "@/components/question-review-card";
 
 export default async function ReviewQueuePage() {
@@ -28,24 +30,24 @@ export default async function ReviewQueuePage() {
     );
   }
 
-  const [questions, telemetry] = await Promise.all([
+  const [questions, telemetry, attempts] = await Promise.all([
     listQuestionBankForReview(session),
     getQuestionItemTelemetry(session),
+    listAssessmentAttemptsForReview(session),
   ]);
   const telemetryById = new Map(telemetry.map((t) => [t.questionId, t]));
 
   return (
     <AppShell user={session} locale={locale} activePath="/assessments">
-      <div className="space-y-6">
+      <div className="space-y-8">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              SME Question Bank Governance &amp; Item Telemetry
+              SME Question Bank Governance &amp; Integrity Review
             </h1>
             <p className="mt-1 text-sm text-slate-600">
-              Enforced lifecycle:{" "}
+              Audit proctored assessment attempts and enforce question lifecycle{" "}
               <code className="font-mono text-xs">DRAFT → APPROVED → ACTIVE → RETIRED</code>.
-              Direct jumps from DRAFT to ACTIVE are blocked.
             </p>
           </div>
           <Link
@@ -56,7 +58,17 @@ export default async function ReviewQueuePage() {
           </Link>
         </div>
 
-        <div className="space-y-4">
+        <section className="space-y-3" aria-labelledby="integrity-heading">
+          <h2 id="integrity-heading" className="text-lg font-semibold text-slate-900">
+            Proctored Assessment Integrity Audit ({attempts.length})
+          </h2>
+          <IntegrityAttemptsTable attempts={attempts} />
+        </section>
+
+        <section className="space-y-4" aria-labelledby="bank-heading">
+          <h2 id="bank-heading" className="text-lg font-semibold text-slate-900">
+            Question Bank Governance ({questions.length})
+          </h2>
           {questions.length === 0 ? (
             <p className="rounded-lg border border-slate-200 bg-white p-6 text-sm text-slate-600">
               No question bank items available in your division scope.
@@ -70,7 +82,7 @@ export default async function ReviewQueuePage() {
               />
             ))
           )}
-        </div>
+        </section>
       </div>
     </AppShell>
   );

@@ -2,8 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   canTransitionQuestionStatus,
   computeItemTelemetry,
+  createFaceDebounceState,
   deriveCompetencyLevelsFromExam,
   evaluateProctoringStatus,
+  isAttemptOvertime,
+  shouldCountFocusViolation,
+  shuffleQuestionIds,
+  stepFaceDebounce,
 } from "./domain";
 
 describe("assessment-ai domain: SME lifecycle state machine", () => {
@@ -96,5 +101,59 @@ describe("assessment-ai domain: evaluateProctoringStatus", () => {
     expect(terminated.status).toBe("AUTO_SUBMITTED");
     expect(terminated.violationCount).toBe(3);
     expect(terminated.shouldWithholdEvidence).toBe(true);
+  });
+});
+
+describe("assessment-ai domain: VidyaSathi proctoring integrity helpers", () => {
+  it("shuffles question order without losing or duplicating IDs", () => {
+    const ids = ["q1", "q2", "q3", "q4", "q5"];
+    const shuffled = shuffleQuestionIds(ids, () => 0.25);
+    expect(shuffled).toHaveLength(ids.length);
+    expect(new Set(shuffled)).toEqual(new Set(ids));
+  });
+
+  it("catches overtime submissions beyond durationMinutes + graceSeconds", () => {
+    const started = new Date("2026-12-19T10:00:00.000Z");
+    const withinGrace = new Date("2026-12-19T10:15:25.000Z"); // 15m 25s
+    const expired = new Date("2026-12-19T10:16:00.000Z"); // 16m 00s
+
+    expect(isAttemptOvertime(started, 15, withinGrace, 30).isOvertime).toBe(false);
+    expect(isAttemptOvertime(started, 15, expired, 30).isOvertime).toBe(true);
+  });
+
+  it("deduplicates single Alt+Tab blur + visibilitychange within 1,500 ms", () => {
+    expect(shouldCountFocusViolation(10_000, 10_400, 1500)).toBe(false);
+    expect(shouldCountFocusViolation(10_000, 11_600, 1500)).toBe(true);
+  });
+
+  it("requires 3 consecutive anomalous face frames and enforces cooldown", () => {
+    let state = createFaceDebounceState();
+
+    // Frame 1 & 2 bad -> no alert
+    const r1 = stepFaceDebounce(state, "NO_FACE", 1000, 3, 12_000);
+    expect(r1.shouldFire).toBe(false);
+    state = r1.nextState;
+
+    const r2 = stepFaceDebounce(state, "NO_FACE", 2500, 3, 12_000);
+    expect(r2.shouldFire).toBe(false);
+    state = r2.nextState;
+
+    // Valid single face resets immediately
+    const reset = stepFaceDebounce(state, "OK", 4000, 3, 12_000);
+    expect(reset.nextState.consecutiveBad).toBe(0);
+    state = reset.nextState;
+
+    // 3 consecutive bad frames -> fires once
+    state = stepFaceDebounce(state, "NO_FACE", 5500, 3, 12_000).nextState;
+    state = stepFaceDebounce(state, "NO_FACE", 7000, 3, 12_000).nextState;
+    const fired = stepFaceDebounce(state, "NO_FACE", 8500, 3, 12_000);
+    expect(fired.shouldFire).toBe(true);
+    state = fired.nextState;
+
+    // Inside 12s cooldown -> suppressed
+    state = stepFaceDebounce(state, "NO_FACE", 10_000, 3, 12_000).nextState;
+    state = stepFaceDebounce(state, "NO_FACE", 11_500, 3, 12_000).nextState;
+    const suppressed = stepFaceDebounce(state, "NO_FACE", 13_000, 3, 12_000);
+    expect(suppressed.shouldFire).toBe(false);
   });
 });

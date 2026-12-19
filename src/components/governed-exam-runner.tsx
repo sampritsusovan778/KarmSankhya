@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import type { ProctoringEvent } from "@/modules/assessment-ai/domain";
-import { ProctorGuard } from "./proctor-guard";
+import { useExamLockdown } from "@/hooks/use-exam-lockdown";
+import { useFaceProctor } from "@/hooks/use-face-proctor";
+import type { ProctoringEventType } from "@/modules/assessment-ai/domain";
+import { ProctorCamera } from "./proctor-camera";
 
 interface ExamQuestion {
   id: string;
@@ -14,6 +16,18 @@ interface ExamQuestion {
   citationLabel: string;
 }
 
+interface StartResponse {
+  attemptId: string;
+  title: string;
+  startedAt: string;
+  durationMinutes: number;
+  remainingSeconds: number;
+  strikeCount: number;
+  proctoringStatus: string;
+  questions: ExamQuestion[];
+  error?: string;
+}
+
 interface ExamResult {
   questionCount: number;
   correctCount: number;
@@ -21,6 +35,7 @@ interface ExamResult {
   proctoringStatus?: "CLEAN" | "FLAGGED" | "AUTO_SUBMITTED";
   violationCount?: number;
   autoSubmitted?: boolean;
+  overtimeFlagged?: boolean;
   derivedEvidence?: Array<{
     competencyCode: string;
     derivedLevel: number;
@@ -36,46 +51,55 @@ interface ExamResult {
   }>;
 }
 
+const MAX_STRIKES = 3;
+
 function formatTimer(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-export function GovernedExamRunner({ questions }: { questions: ExamQuestion[] }) {
-  const initialSeconds = Math.max(300, questions.length * 120);
-  const [examActive, setExamActive] = useState(false);
+export function GovernedExamRunner({ questions: initialQuestions }: { questions: ExamQuestion[] }) {
+  const [attemptId, setAttemptId] = useState<string | null>(null);
+  const [activeQuestions, setActiveQuestions] = useState<ExamQuestion[]>(initialQuestions);
+  const [started, setStarted] = useState(false);
   const [selected, setSelected] = useState<Record<string, number>>({});
-  const [remainingSeconds, setRemainingSeconds] = useState(initialSeconds);
-  const [timedOut, setTimedOut] = useState(false);
+  const [remainingSeconds, setRemainingSeconds] = useState(
+    Math.max(300, initialQuestions.length * 120)
+  );
+  const [strikeCount, setStrikeCount] = useState(0);
+  const [warningBanner, setWarningBanner] = useState<string | null>(null);
   const [result, setResult] = useState<ExamResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [starting, setStarting] = useState(false);
 
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
-  const proctorEventsRef = useRef<ProctoringEvent[]>([]);
+  const attemptIdRef = useRef<string | null>(null);
+  attemptIdRef.current = attemptId;
   const submittedRef = useRef(false);
 
-  const submitAnswers = useCallback(
-    async (opts?: { autoSubmitted?: boolean; events?: ProctoringEvent[] }) => {
+  const submitExam = useCallback(
+    async (opts?: { autoSubmitted?: boolean; reason?: string }) => {
       if (submittedRef.current) return;
       submittedRef.current = true;
       setBusy(true);
       setError(null);
       try {
         const currentSelected = selectedRef.current;
-        const answers = questions.map((q) => ({
+        const answers = activeQuestions.map((q) => ({
           questionId: q.id,
           selectedIndex: currentSelected[q.id] ?? -1,
         }));
-        const res = await fetch("/api/assessments/exam", {
+        const res = await fetch("/api/assessments/exam/submit", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            title: "SME-Governed Competency Assessment",
+            attemptId: attemptIdRef.current ?? undefined,
+            title: "SME-Governed Proctored Assessment",
             autoSubmitted: opts?.autoSubmitted ?? false,
-            proctoringEvents: opts?.events ?? proctorEventsRef.current,
+            reason: opts?.reason,
             answers,
           }),
         });
@@ -90,39 +114,118 @@ export function GovernedExamRunner({ questions }: { questions: ExamQuestion[] })
         setBusy(false);
       }
     },
-    [questions]
+    [activeQuestions]
   );
 
-  // Single interval timer runs only after proctored exam starts.
+  const reportViolation = useCallback(
+    async (type: ProctoringEventType, message: string) => {
+      if (!attemptIdRef.current || submittedRef.current) return;
+      try {
+        const res = await fetch("/api/assessments/exam/violation", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            attemptId: attemptIdRef.current,
+            type,
+            message,
+          }),
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          strikeCount: number;
+          shouldAutoSubmit: boolean;
+        };
+        setStrikeCount(data.strikeCount);
+        if (data.shouldAutoSubmit || data.strikeCount >= MAX_STRIKES) {
+          setWarningBanner(
+            `Strike ${data.strikeCount}/${MAX_STRIKES} — Maximum violations reached. Auto-submitting exam.`
+          );
+          await submitExam({ autoSubmitted: true, reason: "MAX_STRIKES_AUTO_SUBMIT" });
+        } else {
+          setWarningBanner(
+            `Warning ${data.strikeCount}/${MAX_STRIKES} (${type.replace(/_/g, " ")}): ${message} — Next violation may auto-submit your exam.`
+          );
+        }
+      } catch {
+        // Keep exam responsive if transient network drop occurs during violation telemetry.
+      }
+    },
+    [submitExam]
+  );
+
+  const faceProctor = useFaceProctor({
+    active: started && !result,
+    onAnomaly: (type, message) => {
+      void reportViolation(type, message);
+    },
+  });
+
+  const lockdown = useExamLockdown({
+    active: started && !result,
+    onViolation: (type, message) => {
+      void reportViolation(type, message);
+    },
+  });
+
+  // Clean teardown of webcam & fullscreen as soon as result arrives.
   useEffect(() => {
-    if (!examActive || result) return;
+    if (result) {
+      faceProctor.stopCamera();
+      void lockdown.exitFullscreen();
+    }
+  }, [result, faceProctor, lockdown]);
+
+  // Countdown timer driven by server remainingSeconds.
+  useEffect(() => {
+    if (!started || result) return;
     const handle = window.setInterval(() => {
       setRemainingSeconds((prev) => {
         if (prev <= 1) {
           window.clearInterval(handle);
-          setTimedOut(true);
+          void submitExam({ autoSubmitted: true, reason: "TIMER_EXPIRED" });
           return 0;
         }
         return prev - 1;
       });
     }, 1000);
     return () => window.clearInterval(handle);
-  }, [examActive, result]);
+  }, [started, result, submitExam]);
 
-  useEffect(() => {
-    if (timedOut && !result && !busy) {
-      void submitAnswers({ autoSubmitted: true });
+  async function handleStartAttempt() {
+    if (!faceProctor.cameraReady) return;
+    setStarting(true);
+    setError(null);
+    try {
+      await lockdown.enterFullscreen();
+      const res = await fetch("/api/assessments/exam/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: "SME-Governed Proctored Assessment",
+          durationMinutes: Math.max(5, initialQuestions.length * 2),
+        }),
+      });
+      const body = (await res.json()) as StartResponse;
+      if (!res.ok) {
+        setError(body.error ?? "Failed to start proctored attempt.");
+        return;
+      }
+      setAttemptId(body.attemptId);
+      setActiveQuestions(body.questions);
+      setRemainingSeconds(body.remainingSeconds);
+      setStrikeCount(body.strikeCount);
+      setStarted(true);
+    } finally {
+      setStarting(false);
     }
-  }, [timedOut, result, busy, submitAnswers]);
-
-  const allAnswered =
-    questions.length > 0 && questions.every((q) => selected[q.id] !== undefined);
-  const inputsLocked = timedOut || busy;
+  }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!allAnswered || inputsLocked) return;
-    await submitAnswers();
+    const allAnswered =
+      activeQuestions.length > 0 && activeQuestions.every((q) => selected[q.id] !== undefined);
+    if (!allAnswered || busy) return;
+    await submitExam();
   }
 
   if (result) {
@@ -140,16 +243,17 @@ export function GovernedExamRunner({ questions }: { questions: ExamQuestion[] })
           }`}
         >
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-800">
-            Proctoring Status: {result.proctoringStatus ?? "CLEAN"} · Violations:{" "}
-            {result.violationCount ?? 0}
+            Proctoring Status: {result.proctoringStatus ?? "CLEAN"} · Strikes:{" "}
+            {result.violationCount ?? 0}/{MAX_STRIKES}
+            {result.overtimeFlagged ? " · OVERTIME FLAGGED" : ""}
           </p>
           <p className="mt-1 text-2xl font-bold text-slate-900">
             Score: {result.correctCount} / {result.questionCount} ({result.scorePercent}%)
           </p>
           {autoFlagged ? (
             <p className="mt-2 text-sm font-medium text-red-900">
-              This attempt was auto-submitted due to repeated proctoring violations. Automated
-              competency evidence update has been withheld pending Trainer/SME review.
+              This attempt was auto-submitted due to proctoring violations or timer expiry.
+              Automated competency evidence has been withheld pending Trainer/SME review.
             </p>
           ) : (
             result.derivedEvidence &&
@@ -183,7 +287,7 @@ export function GovernedExamRunner({ questions }: { questions: ExamQuestion[] })
         </div>
 
         <ol className="space-y-4">
-          {questions.map((q, idx) => {
+          {activeQuestions.map((q, idx) => {
             const b = byId.get(q.id);
             return (
               <li key={q.id} className="rounded-lg border border-slate-200 bg-white p-4 space-y-2">
@@ -221,18 +325,138 @@ export function GovernedExamRunner({ questions }: { questions: ExamQuestion[] })
     );
   }
 
+  if (!started) {
+    const faceCentered = faceProctor.cameraReady && faceProctor.faceCount === 1;
+    return (
+      <section className="rounded-lg border border-slate-300 bg-white p-6 space-y-5">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-blue-900">
+            Edge AI Proctoring Pre-Flight Check
+          </p>
+          <h2 className="mt-1 text-xl font-bold text-slate-900">
+            Webcam &amp; Fullscreen Readiness Gate
+          </h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Face detection runs <strong>100% locally in your browser</strong> via MediaPipe
+            BlazeFace. No webcam frames or video are ever uploaded to any server.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+          <div className="relative h-48 w-full overflow-hidden rounded-lg border-2 border-slate-300 bg-slate-950">
+            <video
+              ref={faceProctor.videoRef}
+              muted
+              playsInline
+              className="h-full w-full object-cover"
+            />
+            <canvas
+              ref={faceProctor.canvasRef}
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+            />
+            <span className="absolute bottom-2 left-2 rounded bg-slate-900/80 px-2 py-0.5 font-mono text-[11px] font-bold text-white">
+              {faceProctor.status}
+            </span>
+          </div>
+
+          <div className="space-y-3 text-xs">
+            <p className="font-semibold uppercase tracking-wide text-slate-600">
+              Diagnostic Checklist
+            </p>
+            <ul className="space-y-2">
+              <li className="flex items-center justify-between rounded border border-slate-200 bg-slate-50 px-3 py-2">
+                <span>Camera Ready</span>
+                <span className={faceProctor.cameraReady ? "font-bold text-emerald-700" : "text-slate-500"}>
+                  {faceProctor.cameraReady ? "✓ Ready" : "Pending"}
+                </span>
+              </li>
+              <li className="flex items-center justify-between rounded border border-slate-200 bg-slate-50 px-3 py-2">
+                <span>Single Face Centered</span>
+                <span className={faceCentered ? "font-bold text-emerald-700" : "text-slate-500"}>
+                  {faceCentered ? "✓ Locked" : "Waiting"}
+                </span>
+              </li>
+              <li className="flex items-center justify-between rounded border border-slate-200 bg-slate-50 px-3 py-2">
+                <span>Fullscreen Ready</span>
+                <span className="font-semibold text-blue-900">Enforced on Start</span>
+              </li>
+            </ul>
+
+            {!faceProctor.cameraReady ? (
+              <button
+                type="button"
+                onClick={() => void faceProctor.startCamera()}
+                className="w-full rounded border border-blue-900 bg-white px-4 py-2 font-semibold text-blue-900 hover:bg-blue-50"
+              >
+                Enable Webcam Check
+              </button>
+            ) : null}
+
+            {faceProctor.cameraError && (
+              <div role="alert" className="rounded border border-red-300 bg-red-50 px-3 py-2 text-red-800">
+                {faceProctor.cameraError}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {error && (
+          <div role="alert" className="rounded border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800">
+            {error}
+          </div>
+        )}
+
+        <div className="flex justify-end border-t border-slate-100 pt-4">
+          <button
+            type="button"
+            disabled={!faceProctor.cameraReady || starting}
+            onClick={() => void handleStartAttempt()}
+            className="rounded bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-950 disabled:opacity-50"
+          >
+            {starting ? "Starting Attempt..." : "Enter Fullscreen & Start Proctored Exam"}
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  const allAnswered =
+    activeQuestions.length > 0 && activeQuestions.every((q) => selected[q.id] !== undefined);
+
   return (
-    <ProctorGuard
-      active={!result}
-      onStartExam={() => setExamActive(true)}
-      onViolation={(events) => {
-        proctorEventsRef.current = events;
-      }}
-      onMaxStrikes={(events) => {
-        proctorEventsRef.current = events;
-        void submitAnswers({ autoSubmitted: true, events });
-      }}
-    >
+    <div className="relative select-none space-y-4">
+      {warningBanner && (
+        <div
+          role="alert"
+          className="rounded-lg border border-red-300 bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-900"
+        >
+          {warningBanner}
+        </div>
+      )}
+
+      {!lockdown.isFullscreen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4"
+        >
+          <div className="max-w-md rounded-lg bg-white p-6 text-center space-y-4 shadow-xl">
+            <h2 className="text-lg font-bold text-slate-900">Fullscreen Required</h2>
+            <p className="text-xs text-slate-600">
+              Exiting fullscreen during an active proctored exam records a violation strike
+              ({strikeCount}/{MAX_STRIKES}). Re-enter fullscreen to continue.
+            </p>
+            <button
+              type="button"
+              onClick={() => void lockdown.enterFullscreen()}
+              className="w-full rounded bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-950"
+            >
+              Re-enter Fullscreen
+            </button>
+          </div>
+        </div>
+      )}
+
       <form onSubmit={onSubmit} className="space-y-5">
         <div className="sticky top-2 z-10 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-300 bg-white p-3">
           <div
@@ -240,7 +464,7 @@ export function GovernedExamRunner({ questions }: { questions: ExamQuestion[] })
             role="navigation"
             aria-label="Question jump navigation"
           >
-            {questions.map((q, idx) => {
+            {activeQuestions.map((q, idx) => {
               const answered = selected[q.id] !== undefined;
               return (
                 <a
@@ -257,23 +481,34 @@ export function GovernedExamRunner({ questions }: { questions: ExamQuestion[] })
               );
             })}
           </div>
-          <div
-            aria-live="polite"
-            className={`rounded border px-2.5 py-1 font-mono text-xs font-bold ${
-              remainingSeconds <= 60
-                ? "border-red-300 bg-red-50 text-red-800"
-                : "border-slate-200 bg-slate-50 text-slate-800"
-            }`}
-          >
-            Time left: {formatTimer(remainingSeconds)}
+          <div className="flex items-center gap-2 font-mono text-xs font-bold">
+            <span
+              className={`rounded border px-2 py-1 ${
+                strikeCount > 0
+                  ? "border-red-300 bg-red-50 text-red-800"
+                  : "border-emerald-300 bg-emerald-50 text-emerald-900"
+              }`}
+            >
+              Strikes: {strikeCount}/{MAX_STRIKES}
+            </span>
+            <span
+              aria-live="polite"
+              className={`rounded border px-2.5 py-1 ${
+                remainingSeconds <= 60
+                  ? "border-red-300 bg-red-50 text-red-800"
+                  : "border-slate-200 bg-slate-50 text-slate-800"
+              }`}
+            >
+              Time: {formatTimer(remainingSeconds)}
+            </span>
           </div>
         </div>
 
-        {questions.map((q, idx) => (
+        {activeQuestions.map((q, idx) => (
           <fieldset
             key={q.id}
             id={`q-${idx + 1}`}
-            disabled={inputsLocked}
+            disabled={busy || strikeCount >= MAX_STRIKES}
             className="scroll-mt-20 rounded-lg border border-slate-200 bg-white p-4 disabled:opacity-70"
           >
             <legend className="text-sm font-semibold text-slate-900">
@@ -292,7 +527,6 @@ export function GovernedExamRunner({ questions }: { questions: ExamQuestion[] })
                     type="radio"
                     name={q.id}
                     value={optIdx}
-                    disabled={inputsLocked}
                     checked={selected[q.id] === optIdx}
                     onChange={() => setSelected((prev) => ({ ...prev, [q.id]: optIdx }))}
                     className="mt-0.5"
@@ -313,17 +547,25 @@ export function GovernedExamRunner({ questions }: { questions: ExamQuestion[] })
 
         <div className="flex items-center justify-between">
           <p className="text-xs text-slate-600">
-            Answered {Object.keys(selected).length} / {questions.length} ACTIVE questions.
+            Answered {Object.keys(selected).length} / {activeQuestions.length} shuffled questions.
           </p>
           <button
             type="submit"
-            disabled={!allAnswered || inputsLocked}
+            disabled={!allAnswered || busy}
             className="rounded bg-blue-900 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-950 disabled:opacity-50"
           >
-            {busy ? "Scoring..." : timedOut ? "Submitting..." : "Submit Assessment"}
+            {busy ? "Scoring..." : "Submit Assessment"}
           </button>
         </div>
       </form>
-    </ProctorGuard>
+
+      <ProctorCamera
+        videoRef={faceProctor.videoRef}
+        canvasRef={faceProctor.canvasRef}
+        status={faceProctor.status}
+        strikeCount={strikeCount}
+        maxStrikes={MAX_STRIKES}
+      />
+    </div>
   );
 }

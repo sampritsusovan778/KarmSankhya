@@ -76,6 +76,8 @@ export const PROCTORING_EVENT_TYPES = [
   "CAMERA_LOST",
   "CLIPBOARD_BLOCKED",
   "DEVTOOLS_SHORTCUT",
+  "BLOCKED_SHORTCUT",
+  "TIMER_EXPIRED",
 ] as const;
 
 export type ProctoringEventType = (typeof PROCTORING_EVENT_TYPES)[number];
@@ -84,9 +86,150 @@ export const proctoringEventSchema = z.object({
   type: z.enum(PROCTORING_EVENT_TYPES),
   timestamp: z.string().min(1).max(64),
   detail: z.string().max(240).default(""),
+  message: z.string().max(240).optional(),
+  strikeNumber: z.number().int().min(0).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 export type ProctoringEvent = z.infer<typeof proctoringEventSchema>;
+
+export const examStartSchema = z.object({
+  title: z.string().trim().min(3).max(160).default("Proctored Competency Assessment"),
+  durationMinutes: z.number().int().min(5).max(120).optional(),
+});
+
+export const examViolationSchema = z.object({
+  attemptId: z.string().min(1),
+  type: z.enum(PROCTORING_EVENT_TYPES),
+  message: z.string().trim().min(1).max(240),
+  metadata: z.record(z.string(), z.unknown()).optional(),
+});
+
+export const examSubmitByAttemptSchema = z.object({
+  attemptId: z.string().min(1).optional(),
+  title: z.string().trim().min(3).max(160).default("Governed Competency Assessment"),
+  reason: z.string().trim().max(100).optional(),
+  autoSubmitted: z.boolean().default(false),
+  proctoringEvents: z.array(proctoringEventSchema).max(50).default([]),
+  answers: z
+    .array(
+      z.object({
+        questionId: z.string().min(1),
+        selectedIndex: z.number().int().min(-1).max(3),
+      })
+    )
+    .min(1),
+});
+
+/**
+ * Pure deterministic Fisher-Yates shuffle helper for persisting question order per attempt.
+ */
+export function shuffleQuestionIds(
+  ids: readonly string[],
+  randomFn: () => number = Math.random
+): string[] {
+  const copy = [...ids];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(randomFn() * (i + 1));
+    const tmp = copy[i]!;
+    copy[i] = copy[j]!;
+    copy[j] = tmp;
+  }
+  return copy;
+}
+
+/**
+ * Pure server-side timer validator checking `now - startedAt <= durationMinutes + graceSeconds`.
+ */
+export function isAttemptOvertime(
+  startedAt: Date,
+  durationMinutes: number,
+  now: Date = new Date(),
+  graceSeconds = 30
+): { isOvertime: boolean; elapsedSeconds: number; allowedSeconds: number } {
+  const elapsedSeconds = Math.max(0, Math.floor((now.getTime() - startedAt.getTime()) / 1000));
+  const allowedSeconds = Math.max(60, durationMinutes * 60) + Math.max(0, graceSeconds);
+  return {
+    isOvertime: elapsedSeconds > allowedSeconds,
+    elapsedSeconds,
+    allowedSeconds,
+  };
+}
+
+/**
+ * Pure focus-event deduplication guard so one Alt+Tab (blur + visibilitychange)
+ * never double-counts as 2 strikes within the debounce window (default 1,500 ms).
+ */
+export function shouldCountFocusViolation(
+  lastViolationTsMs: number,
+  nowMs: number,
+  debounceMs = 1500
+): boolean {
+  return nowMs - lastViolationTsMs >= debounceMs;
+}
+
+export interface FaceDebounceState {
+  consecutiveBad: number;
+  lastAlertType: "NO_FACE" | "MULTIPLE_FACES" | null;
+  lastAlertTsMs: number;
+}
+
+export function createFaceDebounceState(): FaceDebounceState {
+  return {
+    consecutiveBad: 0,
+    lastAlertType: null,
+    lastAlertTsMs: 0,
+  };
+}
+
+/**
+ * Pure multi-frame CV debounce state machine:
+ * - Resets immediately when a valid single face (`OK`) returns.
+ * - Requires `threshold` (default 3) consecutive anomalous checks (~4.5s at 1.5s interval)
+ *   before firing a violation.
+ * - Enforces `cooldownMs` (default 12,000 ms) between identical CV alerts.
+ */
+export function stepFaceDebounce(
+  prev: FaceDebounceState,
+  observation: "OK" | "NO_FACE" | "MULTIPLE_FACES",
+  nowMs: number,
+  threshold = 3,
+  cooldownMs = 12_000
+): { nextState: FaceDebounceState; shouldFire: boolean } {
+  if (observation === "OK") {
+    return {
+      nextState: { ...prev, consecutiveBad: 0 },
+      shouldFire: false,
+    };
+  }
+
+  const nextConsecutive = prev.consecutiveBad + 1;
+  if (nextConsecutive < threshold) {
+    return {
+      nextState: { ...prev, consecutiveBad: nextConsecutive },
+      shouldFire: false,
+    };
+  }
+
+  const inCooldown =
+    prev.lastAlertType === observation && nowMs - prev.lastAlertTsMs < cooldownMs;
+
+  if (inCooldown) {
+    return {
+      nextState: { ...prev, consecutiveBad: 0 },
+      shouldFire: false,
+    };
+  }
+
+  return {
+    nextState: {
+      consecutiveBad: 0,
+      lastAlertType: observation,
+      lastAlertTsMs: nowMs,
+    },
+    shouldFire: true,
+  };
+}
 
 export type ProctoringStatus = "CLEAN" | "FLAGGED" | "AUTO_SUBMITTED";
 
