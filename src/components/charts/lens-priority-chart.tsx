@@ -1,14 +1,11 @@
 "use client";
 
 import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
+  Cell,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
-  XAxis,
-  YAxis,
 } from "recharts";
 import type { PriorityDistributionRow } from "@/modules/analytics/domain";
 import type { BenchmarkKind } from "@/modules/competency/domain";
@@ -25,42 +22,111 @@ interface LensPriorityChartProps {
   priorityDistribution: PriorityDistributionRow[];
 }
 
-interface LensDatum {
-  lens: string;
-  label: string;
-  met: number;
-  gaps: number;
-  total: number;
+interface PrioritySlice {
+  name: string;
+  value: number;
+  pct: number;
+  color: string;
 }
 
-function LensTooltip({
+function PriorityTooltip({
   active,
   payload,
 }: {
   active?: boolean;
-  payload?: ReadonlyArray<{ payload?: LensDatum }>;
+  payload?: ReadonlyArray<{ payload?: PrioritySlice }>;
 }) {
   if (!active || !payload || payload.length === 0) return null;
-  const datum = payload[0]?.payload;
-  if (!datum) return null;
+  const slice = payload[0]?.payload;
+  if (!slice) return null;
 
   return (
     <div className="rounded-md border border-slate-300 bg-white px-3 py-2 text-xs shadow-sm">
-      <p className="font-semibold text-slate-900">{datum.label}</p>
-      <dl className="mt-1 space-y-0.5 font-mono tabular-nums text-slate-700">
-        <div className="flex justify-between gap-4">
-          <dt className="text-emerald-800">Met</dt>
-          <dd className="font-bold">{datum.met}</dd>
+      <div className="flex items-center gap-2">
+        <span
+          className="inline-block h-2.5 w-2.5 rounded-full"
+          style={{ backgroundColor: slice.color }}
+          aria-hidden="true"
+        />
+        <span className="font-semibold text-slate-900">{slice.name}</span>
+      </div>
+      <p className="mt-1 font-mono tabular-nums text-slate-700">
+        <strong className="text-slate-900">{slice.value}</strong> benchmark
+        {slice.value === 1 ? "" : "s"} ({slice.pct}%)
+      </p>
+    </div>
+  );
+}
+
+const LENS_ACCENTS: Record<BenchmarkKind, { met: string; track: string; badge: string }> = {
+  CURRENT_ROLE: { met: "#1e3a8a", track: "#dbeafe", badge: "text-blue-900 bg-blue-50 border-blue-200" },
+  DIVISIONAL_MANDATE: { met: "#047857", track: "#d1fae5", badge: "text-emerald-900 bg-emerald-50 border-emerald-200" },
+  CAREER_PROGRESSION: { met: "#b45309", track: "#fef3c7", badge: "text-amber-900 bg-amber-50 border-amber-200" },
+};
+
+function LensRadialGauge({
+  lens,
+  label,
+  met,
+  gaps,
+  total,
+}: {
+  lens: BenchmarkKind;
+  label: string;
+  met: number;
+  gaps: number;
+  total: number;
+}) {
+  const pct = total === 0 ? 0 : Math.round((met / total) * 100);
+  const accent = LENS_ACCENTS[lens];
+  const radius = 38;
+  const stroke = 9;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference - (pct / 100) * circumference;
+
+  return (
+    <div
+      className="flex flex-col items-center rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-4 text-center"
+      aria-label={`${label}: ${pct}% met (${met} of ${total})`}
+    >
+      <div className="relative h-24 w-24">
+        <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
+          <circle
+            cx="50"
+            cy="50"
+            r={radius}
+            fill="none"
+            stroke={accent.track}
+            strokeWidth={stroke}
+          />
+          <circle
+            cx="50"
+            cy="50"
+            r={radius}
+            fill="none"
+            stroke={accent.met}
+            strokeWidth={stroke}
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={dashOffset}
+          />
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <span className="font-mono text-lg font-bold tabular-nums text-slate-900">
+            {pct}%
+          </span>
+          <span className="font-mono text-[10px] text-slate-500">
+            {met}/{total}
+          </span>
         </div>
-        <div className="flex justify-between gap-4">
-          <dt className="text-red-800">Open Gaps</dt>
-          <dd className="font-bold">{datum.gaps}</dd>
-        </div>
-        <div className="flex justify-between gap-4 border-t border-slate-100 pt-0.5">
-          <dt className="text-slate-600">Total</dt>
-          <dd className="font-semibold text-slate-900">{datum.total}</dd>
-        </div>
-      </dl>
+      </div>
+
+      <p className="mt-2.5 text-xs font-bold leading-tight text-slate-900">{label}</p>
+      <span
+        className={`mt-1.5 inline-flex rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${accent.badge}`}
+      >
+        {gaps} open {gaps === 1 ? "gap" : "gaps"}
+      </span>
     </div>
   );
 }
@@ -75,7 +141,7 @@ export function LensPriorityChart({
     "CAREER_PROGRESSION",
   ];
 
-  const lensData: LensDatum[] = lensOrder.map((lens) => ({
+  const lensData = lensOrder.map((lens) => ({
     lens,
     label: LENS_LABELS[lens]?.full ?? lens,
     met: byLens[lens].met,
@@ -88,6 +154,15 @@ export function LensPriorityChart({
     (sum, row) => sum + row.count,
     0
   );
+
+  const nonZeroSlices: PrioritySlice[] = priorityDistribution
+    .filter((row) => row.count > 0)
+    .map((row) => ({
+      name: row.priority,
+      value: row.count,
+      pct: totalPriorityCount === 0 ? 0 : Math.round((row.count / totalPriorityCount) * 100),
+      color: PRIORITY_COLORS[row.priority],
+    }));
 
   if (totalLensBenchmarks === 0 && totalPriorityCount === 0) {
     return (
@@ -109,83 +184,88 @@ export function LensPriorityChart({
           Benchmark Lenses &amp; Gap Priority Distribution
         </h3>
         <p className="mt-0.5 text-xs text-slate-600">
-          Met vs. open benchmarks across all 3 statutory lenses and exact severity counts.
+          Circular readiness rings across all 3 statutory lenses and severity donut breakdown.
         </p>
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="h-[220px] w-full lg:col-span-7">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart
-              data={lensData}
-              margin={{ top: 8, right: 12, left: 0, bottom: 4 }}
-            >
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-              <XAxis
-                dataKey="label"
-                tick={{ fill: "#334155", fontSize: 11 }}
-                axisLine={{ stroke: "#cbd5e1" }}
-                tickLine={false}
+      <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Left: 3 Circular Radial Progress Gauges */}
+        <div className="flex flex-col justify-center lg:col-span-7">
+          <p className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+            Statutory Lens Readiness
+          </p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {lensData.map((d) => (
+              <LensRadialGauge
+                key={d.lens}
+                lens={d.lens}
+                label={d.label}
+                met={d.met}
+                gaps={d.gaps}
+                total={d.total}
               />
-              <YAxis
-                allowDecimals={false}
-                tick={{ fill: "#334155", fontSize: 12 }}
-                axisLine={{ stroke: "#cbd5e1" }}
-                tickLine={false}
-                width={32}
-              />
-              <Tooltip content={<LensTooltip />} cursor={{ fill: "#f1f5f9" }} />
-              <Legend wrapperStyle={{ fontSize: "12px", color: "#334155" }} />
-              <Bar
-                dataKey="met"
-                name="Met"
-                stackId="lens"
-                fill="#047857"
-                maxBarSize={42}
-                isAnimationActive={false}
-              />
-              <Bar
-                dataKey="gaps"
-                name="Open Gaps"
-                stackId="lens"
-                fill="#b91c1c"
-                radius={[3, 3, 0, 0]}
-                maxBarSize={42}
-                isAnimationActive={false}
-              />
-            </BarChart>
-          </ResponsiveContainer>
+            ))}
+          </div>
         </div>
 
-        <div className="flex flex-col justify-center space-y-2.5 border-t border-slate-100 pt-4 lg:col-span-5 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">
-            Gap Priority Distribution (n = {totalPriorityCount})
+        {/* Right: Circular Donut Chart for Gap Priority */}
+        <div className="flex flex-col items-center justify-center border-t border-slate-100 pt-4 lg:col-span-5 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
+          <p className="mb-2 self-start text-[11px] font-semibold uppercase tracking-wide text-slate-600 lg:self-center">
+            Gap Priority Donut
           </p>
-          <ul className="space-y-2">
+          <div className="relative h-[180px] w-full max-w-[200px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={nonZeroSlices}
+                  dataKey="value"
+                  nameKey="name"
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={52}
+                  outerRadius={78}
+                  paddingAngle={nonZeroSlices.length > 1 ? 3 : 0}
+                  stroke="#ffffff"
+                  strokeWidth={2}
+                  isAnimationActive={false}
+                >
+                  {nonZeroSlices.map((slice) => (
+                    <Cell key={slice.name} fill={slice.color} />
+                  ))}
+                </Pie>
+                <Tooltip content={<PriorityTooltip />} />
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+              <span className="font-mono text-2xl font-bold tabular-nums text-slate-900">
+                {totalPriorityCount}
+              </span>
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                Total
+              </span>
+            </div>
+          </div>
+
+          <ul className="mt-2 flex flex-wrap justify-center gap-1.5">
             {priorityDistribution.map((row) => {
               const pct =
                 totalPriorityCount === 0
                   ? 0
                   : Math.round((row.count / totalPriorityCount) * 100);
-              const color = PRIORITY_COLORS[row.priority];
               return (
-                <li key={row.priority} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-slate-800">{row.priority}</span>
-                    <span className="font-mono tabular-nums text-slate-700">
-                      <strong className="text-slate-900">{row.count}</strong> ({pct}%)
-                    </span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-sm bg-slate-100">
-                    <div
-                      className="h-full rounded-sm"
-                      style={{
-                        width: `${pct}%`,
-                        backgroundColor: color,
-                      }}
-                      aria-hidden="true"
-                    />
-                  </div>
+                <li
+                  key={row.priority}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px]"
+                >
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: PRIORITY_COLORS[row.priority] }}
+                    aria-hidden="true"
+                  />
+                  <span className="font-semibold text-slate-800">{row.priority}</span>
+                  <span className="font-mono tabular-nums text-slate-600">
+                    {row.count} ({pct}%)
+                  </span>
                 </li>
               );
             })}
