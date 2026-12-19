@@ -1,15 +1,16 @@
 import { PrismaClient } from "@prisma/client";
 
-const globalForPrisma = globalThis as unknown as {
-  prisma: PrismaClient | undefined;
-};
+declare global {
+  // eslint-disable-next-line no-var
+  var sankhyaPrisma: PrismaClient | undefined;
+}
 
 export const db =
-  globalForPrisma.prisma ??
+  globalThis.sankhyaPrisma ??
   new PrismaClient({
     log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
   });
 
 if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = db;
+  globalThis.sankhyaPrisma = db;
 }

@@ -1,9 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { evaluateAccess } from "./rbac";
 
-const official = { id: "u-off-1", role: "OFFICIAL" as const, divisionId: "div-nad", cadre: "ISS" };
-const trainer = { id: "u-trn-1", role: "TRAINER" as const, divisionId: "div-nssta", cadre: "ISS" };
-const admin = { id: "u-adm-1", role: "ADMIN" as const, divisionId: "div-diid", cadre: "ISS" };
+const official = {
+  id: "u-off-1",
+  email: "ananya.rao@mospi.gov.in",
+  role: "OFFICIAL" as const,
+  divisionId: "div-nad",
+  cadre: "ISS",
+};
+const trainer = {
+  id: "u-trn-1",
+  email: "meera.iyer@nssta.gov.in",
+  role: "TRAINER" as const,
+  divisionId: "div-nssta",
+  cadre: "ISS",
+};
+const admin = {
+  id: "u-adm-1",
+  email: "vikram.sharma@diid.gov.in",
+  role: "ADMIN" as const,
+  divisionId: "div-diid",
+  cadre: "ISS",
+};
 
 describe("RBAC/ABAC evaluateAccess", () => {
   it("allows OFFICIAL to view own competency and take assessments", () => {

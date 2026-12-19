@@ -26,7 +26,7 @@ export default async function AuditPage() {
     );
   }
 
-  const events = await listRecentAuditLogs(100);
+  const events = await listRecentAuditLogs(session, 100);
 
   return (
     <AppShell user={session} locale={locale} activePath="/audit">
