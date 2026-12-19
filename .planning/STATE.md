@@ -5,16 +5,16 @@
 See: `.planning/PROJECT.md` (updated 2026-12-19)
 
 **Core value:** A closed-loop operational system where an official's verified competency ledger drives constraint-aware training plans, uploaded training materials produce SME-reviewed, citation-linked MCQ assessments, and completed learning automatically updates workforce readiness analytics.
-**Current focus:** Phase 2 — FRAC Competency Ontology & Evidence Ledger
+**Current focus:** Phase 3 — Gap Engine & Baseline Diagnostics
 
 ## Current Position
 
-Phase: 2 of 6 (FRAC Competency Ontology & Evidence Ledger)
+Phase: 3 of 6 (Gap Engine & Baseline Diagnostics)
 Plan: Not yet created
-Status: Phase 1 complete; ready to start Phase 2
-Last activity: 2026-12-19 — Phase 1 built, verified, and deployed to Neon DB (`SankhyaKarm`)
+Status: Phase 2 complete; ready to start Phase 3
+Last activity: 2026-12-19 — Phase 2 FRAC ontology, benchmarks, HRMS import, and evidence ledger completed
 
-Progress: [██░░░░░░░░] 17%
+Progress: [███░░░░░░░] 33%
 
 ## Accumulated Context
 

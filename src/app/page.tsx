@@ -18,8 +18,8 @@ const MODULES = [
   {
     name: "FRAC Competency & Evidence Ledger",
     path: "src/modules/competency",
-    phase: "Phase 2 — Planned",
-    status: "planned",
+    phase: "Phase 2 — Active",
+    status: "active",
     icon: Layers,
     summary: "4-domain MoSPI ontology, L1–L5 rubrics, HRMS CSV/JSON import, weighted ledger, gap engine.",
   },

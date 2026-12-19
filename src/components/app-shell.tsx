@@ -16,11 +16,11 @@ export function AppShell({ user, locale, activePath, children }: AppShellProps) 
 
   const navItems = [
     { href: "/", label: m.navOverview, visible: true },
+    { href: "/competencies", label: m.navCompetencies, visible: true },
     { href: "/audit", label: m.navAudit, visible: user.role === "ADMIN" },
   ].filter((item) => item.visible);
 
   const upcomingItems = [
-    { label: m.navCompetencies, phase: "Phase 2" },
     { label: m.navCatalog, phase: "Phase 4" },
     { label: m.navAssessments, phase: "Phase 5" },
     { label: m.navCopilot, phase: "Phase 6" },

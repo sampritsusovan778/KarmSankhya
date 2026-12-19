@@ -39,6 +39,27 @@ enum JobStatus {
   DEAD_LETTER
 }
 
+enum CompetencyDomain {
+  STATISTICAL
+  TECHNICAL
+  DIGITAL_GOVERNANCE
+  BEHAVIOURAL_MANAGERIAL
+}
+
+enum EvidenceSource {
+  HRMS_BASELINE
+  DIAGNOSTIC
+  COURSE_COMPLETION
+  SUPERVISOR_ENDORSEMENT
+  MANUAL_OVERRIDE
+}
+
+enum BenchmarkKind {
+  CURRENT_ROLE
+  CAREER_PROGRESSION
+  DIVISIONAL_MANDATE
+}
+
 model Division {
   id          String   @id @default(cuid())
   code        String   @unique
@@ -74,9 +95,11 @@ model User {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  division    Division   @relation(fields: [divisionId], references: [id], onDelete: Restrict)
+  division    Division             @relation(fields: [divisionId], references: [id], onDelete: Restrict)
   sessions    Session[]
-  auditEvents AuditLog[] @relation("AuditActor")
+  auditEvents AuditLog[]           @relation("AuditActor")
+  evidence    CompetencyEvidence[] @relation("EvidenceSubject")
+  verified    CompetencyEvidence[] @relation("EvidenceVerifier")
 
   @@index([role, divisionId])
   @@index([cadre])
@@ -139,4 +162,71 @@ model JobQueue {
   updatedAt   DateTime  @updatedAt
 
   @@index([queueName, status, runAfter])
+}
+
+model Competency {
+  id                  String           @id @default(cuid())
+  code                String           @unique
+  domain              CompetencyDomain
+  nameEn              String
+  nameHi              String
+  descriptionEn       String
+  descriptionHi       String
+  rubricL1            String
+  rubricL2            String
+  rubricL3            String
+  rubricL4            String
+  rubricL5            String
+  validityMonths      Int              @default(24)
+  isActive            Boolean          @default(true)
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  benchmarks RoleBenchmark[]
+  evidence   CompetencyEvidence[]
+
+  @@index([domain, isActive])
+}
+
+model RoleBenchmark {
+  id           String        @id @default(cuid())
+  designation  String
+  cadre        String
+  divisionCode String?
+  kind         BenchmarkKind @default(CURRENT_ROLE)
+  competencyId String
+  targetLevel  Int
+  isMandatory  Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  competency Competency @relation(fields: [competencyId], references: [id], onDelete: Cascade)
+
+  @@unique([designation, cadre, divisionCode, kind, competencyId])
+  @@index([designation, cadre])
+}
+
+/// Append-only Competency Evidence Ledger. Never update or delete historical evidence rows.
+model CompetencyEvidence {
+  id           String         @id @default(cuid())
+  userId       String
+  competencyId String
+  source       EvidenceSource
+  level        Int
+  weight       Float
+  confidence   Float
+  verifiedById String?
+  referenceId  String?
+  notes        String?
+  observedAt   DateTime       @default(now())
+  expiresAt    DateTime?
+  createdAt    DateTime       @default(now())
+
+  user       User       @relation("EvidenceSubject", fields: [userId], references: [id], onDelete: Restrict)
+  competency Competency @relation(fields: [competencyId], references: [id], onDelete: Restrict)
+  verifiedBy User?      @relation("EvidenceVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
+
+  @@index([userId, competencyId, observedAt])
+  @@index([source])
+  @@index([expiresAt])
 }

@@ -1,12 +1,34 @@
-/**
- * Phase 2 module boundary: FRAC Competency Ontology, role benchmarks,
- * HRMS CSV/JSON import, append-only Evidence Ledger, and Gap Engine.
- */
-export const COMPETENCY_DOMAINS = [
-  "STATISTICAL",
-  "TECHNICAL",
-  "DIGITAL_GOVERNANCE",
-  "BEHAVIOURAL_MANAGERIAL",
-] as const;
+export {
+  BENCHMARK_KINDS,
+  COMPETENCY_DOMAINS,
+  EVIDENCE_SOURCES,
+  SOURCE_BASE_CONFIDENCE,
+  SOURCE_WEIGHTS,
+  benchmarkUpsertSchema,
+  computeEffectiveCompetency,
+  computeExpiryDate,
+  evidenceAppendSchema,
+  hrmsImportRowSchema,
+  parseAndValidateHrmsCsv,
+  validateHrmsJsonRecords,
+  type BenchmarkKind,
+  type CompetencyDomain,
+  type EffectiveCompetencyResult,
+  type EvidenceEntryInput,
+  type EvidenceSource,
+  type HrmsImportRow,
+  type ParsedImportRowResult,
+} from "./domain";
 
-export type CompetencyDomain = (typeof COMPETENCY_DOMAINS)[number];
+export {
+  appendCompetencyEvidence,
+  commitHrmsImport,
+  getUserCompetencyMatrix,
+  listCompetencyOntology,
+  listOfficialsForSelect,
+  listRoleBenchmarks,
+  previewHrmsImport,
+  upsertRoleBenchmark,
+  type CompetencyMatrixRow,
+  type ImportPreviewResponse,
+} from "./service";

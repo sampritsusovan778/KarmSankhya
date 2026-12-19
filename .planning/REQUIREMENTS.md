@@ -13,11 +13,11 @@
 
 ### FRAC Competency Ontology & Evidence Ledger (`CMP`)
 
-- [ ] **CMP-01**: System models the 4-domain MoSPI FRAC competency framework (Statistical, Technical, Digital Governance, Behavioural/Managerial) with L1–L5 proficiency rubrics.
-- [ ] **CMP-02**: Admin can configure role/designation benchmarks mapping required competencies and target proficiency levels (plus divisional mandates and progression paths).
-- [ ] **CMP-03**: Admin can bulk import HRMS profiles via CSV/JSON with validation, dry-run preview, and error reporting.
-- [ ] **CMP-04**: System maintains an append-only Competency Evidence Ledger with source weighting (HRMS baseline, diagnostic, course completion, supervisor endorsement) and configurable skill validity windows.
-- [ ] **CMP-05**: System derives effective competency level and confidence score deterministically from active, weighted ledger entries (never mutating historical evidence).
+- [x] **CMP-01**: System models the 4-domain MoSPI FRAC competency framework (Statistical, Technical, Digital Governance, Behavioural/Managerial) with L1–L5 proficiency rubrics.
+- [x] **CMP-02**: Admin can configure role/designation benchmarks mapping required competencies and target proficiency levels (plus divisional mandates and progression paths).
+- [x] **CMP-03**: Admin can bulk import HRMS profiles via CSV/JSON with validation, dry-run preview, and error reporting.
+- [x] **CMP-04**: System maintains an append-only Competency Evidence Ledger with source weighting (HRMS baseline, diagnostic, course completion, supervisor endorsement) and configurable skill validity windows.
+- [x] **CMP-05**: System derives effective competency level and confidence score deterministically from active, weighted ledger entries (never mutating historical evidence).
 
 ### Gap Engine & Baseline Diagnostics (`GAP`)
 
