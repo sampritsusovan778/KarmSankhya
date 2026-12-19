@@ -18,11 +18,12 @@ export function AppShell({ user, locale, activePath, children }: AppShellProps) 
     { href: "/", label: m.navOverview, visible: true },
     { href: "/competencies", label: m.navCompetencies, visible: true },
     { href: "/gaps", label: "Gaps & Diagnostics", visible: true },
+    { href: "/catalog", label: "Catalog", visible: true },
+    { href: "/idp", label: "My IDP", visible: true },
     { href: "/audit", label: m.navAudit, visible: user.role === "ADMIN" },
   ].filter((item) => item.visible);
 
   const upcomingItems = [
-    { label: m.navCatalog, phase: "Phase 4" },
     { label: m.navAssessments, phase: "Phase 5" },
     { label: m.navCopilot, phase: "Phase 6" },
   ];

@@ -60,6 +60,18 @@ enum BenchmarkKind {
   DIVISIONAL_MANDATE
 }
 
+enum CatalogSource {
+  IGOT_KARMAYOGI
+  NSSTA_TPAC
+}
+
+enum IdpItemStatus {
+  RECOMMENDED
+  ENROLLED
+  COMPLETED
+  SKIPPED
+}
+
 model Division {
   id          String   @id @default(cuid())
   code        String   @unique
@@ -101,6 +113,8 @@ model User {
   evidence    CompetencyEvidence[] @relation("EvidenceSubject")
   verified    CompetencyEvidence[] @relation("EvidenceVerifier")
   diagnostics DiagnosticAttempt[]
+  enrollments CourseEnrollment[]
+  idpPlans    IdpPlan[]
 
   @@index([role, divisionId])
   @@index([cadre])
@@ -187,6 +201,7 @@ model Competency {
   evidence            CompetencyEvidence[]
   diagnosticQuestions DiagnosticQuestion[]
   diagnosticAttempts  DiagnosticAttempt[]
+  catalogMappings     CatalogCompetencyMap[]
 
   @@index([domain, isActive])
 }
@@ -267,4 +282,124 @@ model DiagnosticAttempt {
   competency Competency @relation(fields: [competencyId], references: [id], onDelete: Restrict)
 
   @@index([userId, competencyId, submittedAt])
+}
+
+model CatalogItem {
+  id                  String        @id @default(cuid())
+  externalId          String        @unique
+  source              CatalogSource
+  titleEn             String
+  titleHi             String
+  provider            String
+  description         String
+  durationHours       Float
+  difficultyLevel     Int
+  prerequisiteCodes   Json
+  deliveryFormat      String
+  isActive            Boolean       @default(true)
+  lastSyncedAt        DateTime      @default(now())
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  mappings    CatalogCompetencyMap[]
+  batches     TrainingBatch[]
+  enrollments CourseEnrollment[]
+  idpItems    IdpItem[]
+
+  @@index([source, isActive])
+}
+
+model CatalogCompetencyMap {
+  id            String @id @default(cuid())
+  catalogItemId String
+  competencyId  String
+  grantsLevel   Int
+  taxonomyTag   String
+
+  catalogItem CatalogItem @relation(fields: [catalogItemId], references: [id], onDelete: Cascade)
+  competency  Competency  @relation(fields: [competencyId], references: [id], onDelete: Cascade)
+
+  @@unique([catalogItemId, competencyId])
+  @@index([competencyId])
+}
+
+model TrainingBatch {
+  id            String   @id @default(cuid())
+  catalogItemId String
+  batchCode     String   @unique
+  location      String
+  startDate     DateTime
+  endDate       DateTime
+  seatCapacity  Int
+  seatsBooked   Int      @default(0)
+  status        String   @default("OPEN")
+
+  catalogItem CatalogItem @relation(fields: [catalogItemId], references: [id], onDelete: Cascade)
+
+  @@index([catalogItemId, startDate])
+}
+
+model CourseEnrollment {
+  id            String    @id @default(cuid())
+  userId        String
+  catalogItemId String
+  status        String    @default("ENROLLED")
+  progressPct   Int       @default(0)
+  completedAt   DateTime?
+  evidenceId    String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  catalogItem CatalogItem @relation(fields: [catalogItemId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, catalogItemId])
+  @@index([userId, status])
+}
+
+model IdpPlan {
+  id                String   @id @default(cuid())
+  userId            String
+  weeklyHourBudget  Float
+  horizonWeeks      Int
+  totalPlannedHours Float
+  generatedAt       DateTime @default(now())
+  isActive          Boolean  @default(true)
+
+  user  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items IdpItem[]
+
+  @@index([userId, isActive])
+}
+
+model IdpItem {
+  id                 String        @id @default(cuid())
+  idpPlanId          String
+  catalogItemId      String
+  sequenceOrder      Int
+  scheduledWeekStart Int
+  scheduledWeekEnd   Int
+  gapJustification   String
+  targetCompetency   String
+  status             IdpItemStatus @default(RECOMMENDED)
+  completedAt        DateTime?
+
+  idpPlan     IdpPlan     @relation(fields: [idpPlanId], references: [id], onDelete: Cascade)
+  catalogItem CatalogItem @relation(fields: [catalogItemId], references: [id], onDelete: Restrict)
+
+  @@index([idpPlanId, sequenceOrder])
+}
+
+model SyncRunLog {
+  id            String    @id @default(cuid())
+  source        String
+  idempotencyKey String?  @unique
+  status        String
+  itemsReceived Int       @default(0)
+  itemsUpserted Int       @default(0)
+  errorMessage  String?
+  startedAt     DateTime  @default(now())
+  completedAt   DateTime?
+
+  @@index([source, startedAt])
 }

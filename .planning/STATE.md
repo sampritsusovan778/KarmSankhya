@@ -5,16 +5,16 @@
 See: `.planning/PROJECT.md` (updated 2026-12-19)
 
 **Core value:** A closed-loop operational system where an official's verified competency ledger drives constraint-aware training plans, uploaded training materials produce SME-reviewed, citation-linked MCQ assessments, and completed learning automatically updates workforce readiness analytics.
-**Current focus:** Phase 4 — Unified Catalog, iGOT Adapter & IDP Engine
+**Current focus:** Phase 5 — Document Ingestion & Governed MCQ Assessment Engine
 
 ## Current Position
 
-Phase: 4 of 6 (Unified Catalog, iGOT Adapter & IDP Engine)
+Phase: 5 of 6 (Document Ingestion & Governed MCQ Assessment Engine)
 Plan: Not yet created
-Status: Phase 3 complete; ready to start Phase 4
-Last activity: 2026-12-19 — Phase 3 gap engine and blueprint-locked diagnostics completed
+Status: Phase 4 complete; ready to start Phase 5
+Last activity: 2026-12-19 — Phase 4 catalog, iGOT webhook/sync harness, and IDP engine completed
 
-Progress: [█████░░░░░] 50%
+Progress: [███████░░░] 67%
 
 ## Accumulated Context
 

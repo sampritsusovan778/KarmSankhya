@@ -26,8 +26,8 @@ const MODULES = [
   {
     name: "Unified Catalog, iGOT Adapter & IDP",
     path: "src/modules/catalog-igot",
-    phase: "Phase 4 — Planned",
-    status: "planned",
+    phase: "Phase 4 — Active",
+    status: "active",
     icon: Database,
     summary: "Normalized iGOT & NSSTA TPAC registry, idempotent sync/webhook harness, IDP generator.",
   },

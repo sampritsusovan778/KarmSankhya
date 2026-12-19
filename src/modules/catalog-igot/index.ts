@@ -1,6 +1,21 @@
-/**
- * Phase 4 module boundary: Unified iGOT/TPAC catalog, Sunbird/iGOT adapter,
- * PG reconciliation queue, and constraint-aware IDP generator.
- */
-export const CATALOG_SOURCES = ["IGOT_KARMAYOGI", "NSSTA_TPAC"] as const;
-export type CatalogSource = (typeof CATALOG_SOURCES)[number];
+export {
+  courseCompleteSchema,
+  detectPrerequisiteCycle,
+  generateConstraintAwareIdp,
+  idpGenerateRequestSchema,
+  sunbirdCatalogEventSchema,
+  type CatalogCandidate,
+  type IdpPlanProposal,
+  type PlannedIdpItem,
+  type SunbirdCatalogEvent,
+} from "./domain";
+
+export {
+  completeCatalogCourse,
+  enqueueCatalogReconciliation,
+  generateAndSaveIdp,
+  getActiveIdpPlan,
+  ingestIgotWebhookEvent,
+  listCatalogItems,
+  listSyncHistory,
+} from "./service";

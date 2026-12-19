@@ -27,11 +27,11 @@
 
 ### Unified Catalog, iGOT Adapter & IDP Engine (`CAT`)
 
-- [ ] **CAT-01**: System maintains a normalized catalog registry covering both iGOT Karmayogi self-paced modules and NSSTA TPAC scheduled batches with taxonomy crosswalk to FRAC competencies.
-- [ ] **CAT-02**: Sunbird/iGOT-contract adapter provides idempotent sync and webhook ingestion endpoints plus a local test harness.
-- [ ] **CAT-03**: PostgreSQL job queue supports scheduled/manual catalog reconciliation runs with retry state and run logs.
-- [ ] **CAT-04**: Constraint-aware IDP generator produces prerequisite-ordered, weekly-hour-budgeted learning plans with traceable gap justifications for every recommended item.
-- [ ] **CAT-05**: Completing a mapped course/batch or passing its assessment appends completion evidence to the ledger and refreshes the official's gaps and IDP status.
+- [x] **CAT-01**: System maintains a normalized catalog registry covering both iGOT Karmayogi self-paced modules and NSSTA TPAC scheduled batches with taxonomy crosswalk to FRAC competencies.
+- [x] **CAT-02**: Sunbird/iGOT-contract adapter provides idempotent sync and webhook ingestion endpoints plus a local test harness.
+- [x] **CAT-03**: PostgreSQL job queue supports scheduled/manual catalog reconciliation runs with retry state and run logs.
+- [x] **CAT-04**: Constraint-aware IDP generator produces prerequisite-ordered, weekly-hour-budgeted learning plans with traceable gap justifications for every recommended item.
+- [x] **CAT-05**: Completing a mapped course/batch or passing its assessment appends completion evidence to the ledger and refreshes the official's gaps and IDP status.
 
 ### Document Ingestion & Governed MCQ Assessment Engine (`ASM`)
 
