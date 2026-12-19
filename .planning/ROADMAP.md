@@ -8,7 +8,7 @@
 - [x] **Phase 2: FRAC Competency Ontology & Evidence Ledger** — 4-domain MoSPI framework (L1–L5 rubrics), role benchmarks, HRMS CSV/JSON bulk import, append-only weighted evidence ledger, and deterministic effective-level calculation.
 - [x] **Phase 3: Gap Engine & Baseline Diagnostics** — Multi-lens deterministic gap analysis (role, progression, mandate), low-confidence detection, and blueprint-locked diagnostic quizzes that feed back into the evidence ledger.
 - [x] **Phase 4: Unified Catalog, iGOT Adapter & IDP Engine** — Normalized iGOT/TPAC catalog with FRAC crosswalk, Sunbird/iGOT-contract adapter & local test harness, PG job queue reconciliation, and constraint-aware IDP generator.
-- [ ] **Phase 5: Document Ingestion & Governed MCQ Assessment Engine** — Async PDF/DOCX/PPTX/transcript parser & `pgvector` embedder, provider-agnostic LLM layer with Zod validation, two-stage MCQ generator + verifier, SME review workflow, exam runner, and item telemetry.
+- [x] **Phase 5: Document Ingestion & Governed MCQ Assessment Engine** — Async PDF/DOCX/PPTX/transcript parser & `pgvector` embedder, provider-agnostic LLM layer with Zod validation, two-stage MCQ generator + verifier, SME review workflow, exam runner, and item telemetry.
 - [ ] **Phase 6: Scoped RAG Study Copilot & Role Dashboards** — Citation-enforced RAG Study Copilot bound to approved materials, plus Learner, Trainer, and Admin dashboards with heatmap, TPAC seat-demand forecasting, pre/post lift, and final a11y/i18n pass.
 
 ## Phase Details
@@ -72,7 +72,7 @@
 | 2. FRAC Competency Ontology & Evidence Ledger | 1/1 | Complete |
 | 3. Gap Engine & Baseline Diagnostics | 1/1 | Complete |
 | 4. Unified Catalog, iGOT Adapter & IDP Engine | 1/1 | Complete |
-| 5. Document Ingestion & Governed MCQ Assessment Engine | 0/TBD | Not started |
+| 5. Document Ingestion & Governed MCQ Assessment Engine | 1/1 | Complete |
 | 6. Scoped RAG Study Copilot & Role Dashboards | 0/TBD | Not started |
 
 ---

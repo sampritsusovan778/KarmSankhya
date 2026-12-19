@@ -1,0 +1,152 @@
+import { z } from "zod";
+
+export const QUESTION_STATUSES = ["DRAFT", "APPROVED", "ACTIVE", "RETIRED"] as const;
+export type QuestionStatus = (typeof QUESTION_STATUSES)[number];
+
+export const BLOOMS_LEVELS = [
+  "REMEMBER",
+  "UNDERSTAND",
+  "APPLY",
+  "ANALYZE",
+  "EVALUATE",
+  "CREATE",
+] as const;
+export type BloomsLevel = (typeof BLOOMS_LEVELS)[number];
+
+/**
+ * Strict SME governance lifecycle state machine:
+ * DRAFT -> APPROVED -> ACTIVE -> RETIRED (and RETIRED can stay retired).
+ * Direct DRAFT -> ACTIVE jumps are forbidden.
+ */
+const ALLOWED_TRANSITIONS: Record<QuestionStatus, readonly QuestionStatus[]> = {
+  DRAFT: ["APPROVED", "RETIRED"],
+  APPROVED: ["ACTIVE", "RETIRED", "DRAFT"],
+  ACTIVE: ["RETIRED"],
+  RETIRED: [],
+};
+
+export function canTransitionQuestionStatus(
+  from: QuestionStatus,
+  to: QuestionStatus
+): boolean {
+  return ALLOWED_TRANSITIONS[from].includes(to);
+}
+
+export const generatedMcqSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        stem: z.string().min(15).max(500),
+        options: z.array(z.string().min(1).max(240)).length(4),
+        correctIndex: z.number().int().min(0).max(3),
+        explanations: z.array(z.string().min(5).max(400)).length(4),
+        bloomsLevel: z.enum(BLOOMS_LEVELS),
+      })
+    )
+    .min(1)
+    .max(5),
+});
+
+export const materialUploadSchema = z.object({
+  title: z.string().trim().min(3).max(200),
+  fileName: z.string().trim().min(3).max(200),
+  sourceType: z.enum(["PDF", "DOCX", "PPTX", "TRANSCRIPT"]),
+  competencyId: z.string().min(1),
+  content: z.string().trim().min(40).max(100000),
+});
+
+export const generateMcqRequestSchema = z.object({
+  materialId: z.string().min(1),
+  chunkId: z.string().min(1),
+  count: z.number().int().min(1).max(5).default(2),
+});
+
+export const questionTransitionSchema = z.object({
+  nextStatus: z.enum(QUESTION_STATUSES),
+  reviewNote: z.string().trim().max(500).optional(),
+  stem: z.string().trim().min(10).max(500).optional(),
+});
+
+export const examSubmitSchema = z.object({
+  title: z.string().trim().min(3).max(160).default("Governed Competency Assessment"),
+  answers: z
+    .array(
+      z.object({
+        questionId: z.string().min(1),
+        selectedIndex: z.number().int().min(0).max(3),
+      })
+    )
+    .min(1),
+});
+
+export interface ItemAttemptObservation {
+  questionId: string;
+  isCorrect: boolean;
+  totalScorePercent: number;
+}
+
+export interface ItemTelemetryMetric {
+  questionId: string;
+  attempts: number;
+  difficultyIndex: number; // p-value: proportion answering correctly (0..1)
+  discriminationIndex: number; // upper 27% vs lower 27% (or top/bottom half for small cohorts)
+  healthLabel: "TOO_HARD" | "OPTIMAL" | "TOO_EASY" | "LOW_DISCRIMINATION" | "INSUFFICIENT_DATA";
+}
+
+/**
+ * Pure item telemetry math (Classical Test Theory):
+ * - Difficulty index (p-value) = correctCount / attempts
+ * - Discrimination index (D) = p_upper - p_lower
+ */
+export function computeItemTelemetry(
+  observations: readonly ItemAttemptObservation[]
+): ItemTelemetryMetric[] {
+  const byItem = new Map<string, ItemAttemptObservation[]>();
+  for (const obs of observations) {
+    const list = byItem.get(obs.questionId);
+    if (list) {
+      list.push(obs);
+    } else {
+      byItem.set(obs.questionId, [obs]);
+    }
+  }
+
+  const metrics: ItemTelemetryMetric[] = [];
+  for (const [questionId, rows] of byItem.entries()) {
+    const attempts = rows.length;
+    const correctCount = rows.filter((r) => r.isCorrect).length;
+    const difficultyIndex = Number((correctCount / attempts).toFixed(2));
+
+    let discriminationIndex = 0;
+    if (attempts >= 4) {
+      const sorted = [...rows].sort((a, b) => b.totalScorePercent - a.totalScorePercent);
+      const groupSize = Math.max(1, Math.round(attempts * 0.27));
+      const upper = sorted.slice(0, groupSize);
+      const lower = sorted.slice(-groupSize);
+      const pUpper = upper.filter((r) => r.isCorrect).length / upper.length;
+      const pLower = lower.filter((r) => r.isCorrect).length / lower.length;
+      discriminationIndex = Number((pUpper - pLower).toFixed(2));
+    }
+
+    let healthLabel: ItemTelemetryMetric["healthLabel"] = "OPTIMAL";
+    if (attempts < 4) {
+      healthLabel = "INSUFFICIENT_DATA";
+    } else if (difficultyIndex < 0.25) {
+      healthLabel = "TOO_HARD";
+    } else if (difficultyIndex > 0.9) {
+      healthLabel = "TOO_EASY";
+    } else if (discriminationIndex < 0.2) {
+      healthLabel = "LOW_DISCRIMINATION";
+    }
+
+    metrics.push({
+      questionId,
+      attempts,
+      difficultyIndex,
+      discriminationIndex,
+      healthLabel,
+    });
+  }
+
+  return metrics.sort((a, b) => a.questionId.localeCompare(b.questionId));
+}

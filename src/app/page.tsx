@@ -34,8 +34,8 @@ const MODULES = [
   {
     name: "Ingestion & Governed MCQ Engine",
     path: "src/modules/assessment-ai",
-    phase: "Phase 5 — Planned",
-    status: "planned",
+    phase: "Phase 5 — Active",
+    status: "active",
     icon: FileText,
     summary: "PDF/DOCX/PPTX/transcript parser into pgvector, two-stage cited MCQ generation & SME review.",
   },

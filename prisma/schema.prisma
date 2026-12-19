@@ -72,6 +72,35 @@ enum IdpItemStatus {
   SKIPPED
 }
 
+enum MaterialSourceType {
+  PDF
+  DOCX
+  PPTX
+  TRANSCRIPT
+}
+
+enum MaterialStatus {
+  PENDING
+  APPROVED
+  RETIRED
+}
+
+enum QuestionStatus {
+  DRAFT
+  APPROVED
+  ACTIVE
+  RETIRED
+}
+
+enum BloomsLevel {
+  REMEMBER
+  UNDERSTAND
+  APPLY
+  ANALYZE
+  EVALUATE
+  CREATE
+}
+
 model Division {
   id          String   @id @default(cuid())
   code        String   @unique
@@ -113,8 +142,11 @@ model User {
   evidence    CompetencyEvidence[] @relation("EvidenceSubject")
   verified    CompetencyEvidence[] @relation("EvidenceVerifier")
   diagnostics DiagnosticAttempt[]
-  enrollments CourseEnrollment[]
-  idpPlans    IdpPlan[]
+  enrollments        CourseEnrollment[]
+  idpPlans           IdpPlan[]
+  uploadedMaterials  TrainingMaterial[]  @relation("MaterialUploader")
+  reviewedQuestions  QuestionBankItem[]  @relation("QuestionReviewer")
+  assessmentAttempts AssessmentAttempt[]
 
   @@index([role, divisionId])
   @@index([cadre])
@@ -202,6 +234,8 @@ model Competency {
   diagnosticQuestions DiagnosticQuestion[]
   diagnosticAttempts  DiagnosticAttempt[]
   catalogMappings     CatalogCompetencyMap[]
+  trainingMaterials   TrainingMaterial[]
+  questionBankItems   QuestionBankItem[]
 
   @@index([domain, isActive])
 }
@@ -402,4 +436,84 @@ model SyncRunLog {
   completedAt   DateTime?
 
   @@index([source, startedAt])
+}
+
+model TrainingMaterial {
+  id           String             @id @default(cuid())
+  title        String
+  fileName     String
+  sourceType   MaterialSourceType
+  status       MaterialStatus     @default(PENDING)
+  competencyId String
+  divisionId   String
+  uploadedById String
+  chunkCount   Int                @default(0)
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  competency Competency      @relation(fields: [competencyId], references: [id], onDelete: Restrict)
+  uploadedBy User            @relation("MaterialUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+  chunks     MaterialChunk[]
+
+  @@index([status, competencyId])
+  @@index([divisionId])
+}
+
+model MaterialChunk {
+  id             String   @id @default(cuid())
+  materialId     String
+  chunkIndex     Int
+  content        String
+  pageNumber     Int?
+  slideNumber    Int?
+  timestampRange String?
+  tokenEstimate  Int
+  embedding      Unsupported("vector(768)")?
+  createdAt      DateTime @default(now())
+
+  material  TrainingMaterial   @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  questions QuestionBankItem[]
+
+  @@unique([materialId, chunkIndex])
+  @@index([materialId])
+}
+
+/// Governed MCQ bank. AI-generated items ALWAYS enter as DRAFT with mandatory sourceChunkId.
+model QuestionBankItem {
+  id            String         @id @default(cuid())
+  competencyId  String
+  sourceChunkId String
+  stem          String
+  options       Json
+  correctIndex  Int
+  explanations  Json
+  bloomsLevel   BloomsLevel    @default(UNDERSTAND)
+  status        QuestionStatus @default(DRAFT)
+  citationLabel String
+  verifiedById  String?
+  reviewNote    String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  competency  Competency    @relation(fields: [competencyId], references: [id], onDelete: Restrict)
+  sourceChunk MaterialChunk @relation(fields: [sourceChunkId], references: [id], onDelete: Restrict)
+  verifiedBy  User?         @relation("QuestionReviewer", fields: [verifiedById], references: [id], onDelete: SetNull)
+
+  @@index([status, competencyId])
+  @@index([sourceChunkId])
+}
+
+model AssessmentAttempt {
+  id            String   @id @default(cuid())
+  userId        String
+  title         String
+  questionCount Int
+  correctCount  Int
+  scorePercent  Float
+  responses     Json
+  submittedAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, submittedAt])
 }

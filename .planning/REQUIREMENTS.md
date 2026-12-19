@@ -35,12 +35,12 @@
 
 ### Document Ingestion & Governed MCQ Assessment Engine (`ASM`)
 
-- [ ] **ASM-01**: Trainer can upload PDF, DOCX, PPTX, and video transcript files; async PG job queue parses, chunks, tags provenance (file, page/slide/timestamp), and embeds chunks into `pgvector`.
-- [ ] **ASM-02**: Provider-agnostic LLM & embeddings layer supports Google AI Studio free tier, OpenRouter free models, or local Ollama with strict Zod JSON schema validation and retries.
-- [ ] **ASM-03**: Two-stage MCQ pipeline (generator + verification pass) produces Bloom's-tagged, distractor-explained, source-cited MCQs stored as `DRAFT`.
-- [ ] **ASM-04**: Trainer SME review workflow enforces state transitions `DRAFT` → `APPROVED` → `ACTIVE` → `RETIRED` with inline edit, citation preview, and audit logging.
-- [ ] **ASM-05**: Learner exam runner delivers blueprint-based quizzes with timer/navigation, submits answers, records immutable attempt history, and displays distractor-level explanations with citations.
-- [ ] **ASM-06**: Post-attempt telemetry computes per-item difficulty index (p-value) and discrimination index (point-biserial / upper-lower) for Trainer review.
+- [x] **ASM-01**: Trainer can upload PDF, DOCX, PPTX, and video transcript files; async PG job queue parses, chunks, tags provenance (file, page/slide/timestamp), and embeds chunks into `pgvector`.
+- [x] **ASM-02**: Provider-agnostic LLM & embeddings layer supports Google AI Studio free tier, OpenRouter free models, or local Ollama with strict Zod JSON schema validation and retries.
+- [x] **ASM-03**: Two-stage MCQ pipeline (generator + verification pass) produces Bloom's-tagged, distractor-explained, source-cited MCQs stored as `DRAFT`.
+- [x] **ASM-04**: Trainer SME review workflow enforces state transitions `DRAFT` → `APPROVED` → `ACTIVE` → `RETIRED` with inline edit, citation preview, and audit logging.
+- [x] **ASM-05**: Learner exam runner delivers blueprint-based quizzes with timer/navigation, submits answers, records immutable attempt history, and displays distractor-level explanations with citations.
+- [x] **ASM-06**: Post-attempt telemetry computes per-item difficulty index (p-value) and discrimination index (point-biserial / upper-lower) for Trainer review.
 
 ### Scoped RAG Study Copilot & Role Dashboards (`COP` / `DSH`)
 

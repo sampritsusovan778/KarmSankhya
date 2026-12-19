@@ -5,16 +5,16 @@
 See: `.planning/PROJECT.md` (updated 2026-12-19)
 
 **Core value:** A closed-loop operational system where an official's verified competency ledger drives constraint-aware training plans, uploaded training materials produce SME-reviewed, citation-linked MCQ assessments, and completed learning automatically updates workforce readiness analytics.
-**Current focus:** Phase 5 — Document Ingestion & Governed MCQ Assessment Engine
+**Current focus:** Phase 6 — Scoped RAG Study Copilot & Role Dashboards
 
 ## Current Position
 
-Phase: 5 of 6 (Document Ingestion & Governed MCQ Assessment Engine)
+Phase: 6 of 6 (Scoped RAG Study Copilot & Role Dashboards)
 Plan: Not yet created
-Status: Phase 4 complete; ready to start Phase 5
-Last activity: 2026-12-19 — Phase 4 catalog, iGOT webhook/sync harness, and IDP engine completed
+Status: Phase 5 complete; ready for final Phase 6
+Last activity: 2026-12-19 — Phase 5 document ingestion, fail-closed LLM adapter, SME MCQ governance, and telemetry completed
 
-Progress: [███████░░░] 67%
+Progress: [████████░░] 83%
 
 ## Accumulated Context
 
