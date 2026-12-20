@@ -422,6 +422,7 @@ export function GovernedExamRunner({ questions: initialQuestions }: { questions:
 
   const allAnswered =
     activeQuestions.length > 0 && activeQuestions.every((q) => selected[q.id] !== undefined);
+  const examPaused = !lockdown.isFullscreen || lockdown.windowBlurred;
 
   return (
     <div className="relative select-none space-y-4">
@@ -434,30 +435,39 @@ export function GovernedExamRunner({ questions: initialQuestions }: { questions:
         </div>
       )}
 
-      {!lockdown.isFullscreen && (
+      {examPaused && (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/95 p-4"
         >
-          <div className="max-w-md rounded-lg bg-white p-6 text-center space-y-4 shadow-xl">
-            <h2 className="text-lg font-bold text-slate-900">Fullscreen Required</h2>
-            <p className="text-xs text-slate-600">
-              Exiting fullscreen during an active proctored exam records a violation strike
-              ({strikeCount}/{MAX_STRIKES}). Re-enter fullscreen to continue.
+          <div className="max-w-md rounded-lg border-2 border-amber-400 bg-white p-6 text-center space-y-4 shadow-2xl">
+            <h2 className="text-lg font-bold text-slate-900">
+              Exam Paused — Fullscreen Lock Required
+            </h2>
+            <p className="text-xs leading-relaxed text-slate-700">
+              All exam questions are locked while fullscreen is inactive or the window is
+              unfocused. Current strikes: <strong>{strikeCount}/{MAX_STRIKES}</strong>.
             </p>
             <button
               type="button"
-              onClick={() => void lockdown.enterFullscreen()}
-              className="w-full rounded bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-950"
+              onClick={() => {
+                lockdown.clearBlur();
+                void lockdown.enterFullscreen();
+              }}
+              className="w-full rounded bg-blue-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-950"
             >
-              Re-enter Fullscreen
+              Re-enter Fullscreen &amp; Resume
             </button>
           </div>
         </div>
       )}
 
-      <form onSubmit={onSubmit} className="space-y-5">
+      <form
+        onSubmit={onSubmit}
+        className={`space-y-5 ${examPaused ? "pointer-events-none select-none blur-md" : ""}`}
+        aria-hidden={examPaused}
+      >
         <div className="sticky top-2 z-10 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-300 bg-white p-3">
           <div
             className="flex flex-wrap items-center gap-1.5"

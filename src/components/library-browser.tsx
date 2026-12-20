@@ -2,7 +2,48 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { BookOpen, GraduationCap, PlayCircle, FileText, ExternalLink, Search } from "lucide-react";
 import type { LibraryResourceItem } from "@/modules/catalog-igot/service";
+
+interface TypeVisual {
+  label: string;
+  bar: string;
+  badge: string;
+  Icon: typeof BookOpen;
+}
+
+const TYPE_VISUALS: Record<LibraryResourceItem["kind"], TypeVisual> = {
+  COURSE: {
+    label: "iGOT Course",
+    bar: "bg-emerald-700",
+    badge: "border-emerald-200 bg-emerald-50 text-emerald-900",
+    Icon: GraduationCap,
+  },
+  TPAC_BATCH: {
+    label: "NSSTA TPAC Batch",
+    bar: "bg-indigo-700",
+    badge: "border-indigo-200 bg-indigo-50 text-indigo-900",
+    Icon: GraduationCap,
+  },
+  LECTURE_VIDEO: {
+    label: "Video Lecture",
+    bar: "bg-red-700",
+    badge: "border-red-200 bg-red-50 text-red-900",
+    Icon: PlayCircle,
+  },
+  STUDY_MATERIAL: {
+    label: "Open Book / PDF",
+    bar: "bg-amber-600",
+    badge: "border-amber-200 bg-amber-50 text-amber-950",
+    Icon: BookOpen,
+  },
+  APPROVED_UPLOAD: {
+    label: "NSSTA Manual",
+    bar: "bg-blue-900",
+    badge: "border-blue-200 bg-blue-50 text-blue-900",
+    Icon: FileText,
+  },
+};
 
 export function LibraryBrowser({
   resources,
@@ -42,15 +83,15 @@ export function LibraryBrowser({
   }
 
   const tabs = [
-    { key: "all", label: "All Resources" },
-    { key: "courses", label: "Courses & TPAC" },
-    { key: "lectures", label: "Video Lectures" },
-    { key: "materials", label: "Study Materials" },
+    { key: "all", label: locale === "hi" ? "सभी" : "All" },
+    { key: "lectures", label: locale === "hi" ? "वीडियो व्याख्यान" : "Video Lectures" },
+    { key: "materials", label: locale === "hi" ? "पुस्तकें एवं PDF" : "Books & Study PDFs" },
+    { key: "courses", label: locale === "hi" ? "iGOT व TPAC पाठ्यक्रम" : "iGOT & TPAC Courses" },
   ];
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border-2 border-slate-200 bg-white p-3.5 shadow-xs">
         <div role="tablist" aria-label="Library resource type" className="flex flex-wrap gap-1.5">
           {tabs.map((t) => {
             const selected = initialTab === t.key;
@@ -61,10 +102,10 @@ export function LibraryBrowser({
                 role="tab"
                 aria-selected={selected}
                 onClick={() => updateFilters({ tab: t.key })}
-                className={`rounded px-3 py-1.5 text-xs font-semibold ${
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                   selected
                     ? "bg-blue-900 text-white"
-                    : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                    : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-200"
                 }`}
               >
                 {t.label}
@@ -78,9 +119,9 @@ export function LibraryBrowser({
             aria-label="Filter by competency"
             value={initialCompetency}
             onChange={(e) => updateFilters({ competency: e.target.value })}
-            className="rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+            className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800"
           >
-            <option value="">All Competencies</option>
+            <option value="">{locale === "hi" ? "सभी दक्षताएँ" : "All Competencies"}</option>
             {competencies.map((c) => (
               <option key={c.code} value={c.code}>
                 {c.code} — {c.nameEn}
@@ -88,121 +129,165 @@ export function LibraryBrowser({
             ))}
           </select>
 
-          <form onSubmit={onSearchSubmit} className="flex gap-1.5">
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search library..."
-              className="w-44 rounded border border-slate-300 px-2.5 py-1.5 text-xs"
-            />
+          <form onSubmit={onSearchSubmit} className="relative flex gap-1.5">
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={locale === "hi" ? "खोजें..." : "Search library..."}
+                className="w-48 rounded-md border border-slate-300 py-1.5 pl-8 pr-2.5 text-xs"
+              />
+            </div>
             <button
               type="submit"
-              className="rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
             >
-              Filter
+              {locale === "hi" ? "फ़िल्टर" : "Filter"}
             </button>
           </form>
         </div>
       </div>
 
       {resources.length === 0 ? (
-        <div className="rounded-lg border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">
-          No library resources match the current filter.
+        <div className="rounded-md border-2 border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-600">
+          No library resources match the current filter.{" "}
+          <button
+            type="button"
+            onClick={() => updateFilters({ tab: "all", competency: "", q: "" })}
+            className="font-semibold text-blue-900 underline"
+          >
+            Clear filters
+          </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {resources.map((item) => {
-            const badgeStyle =
-              item.kind === "LECTURE_VIDEO"
-                ? "border-red-200 bg-red-50 text-red-800"
-                : item.kind === "STUDY_MATERIAL" || item.kind === "APPROVED_UPLOAD"
-                  ? "border-amber-200 bg-amber-50 text-amber-900"
-                  : item.kind === "TPAC_BATCH"
-                    ? "border-indigo-200 bg-indigo-50 text-indigo-800"
-                    : "border-emerald-200 bg-emerald-50 text-emerald-900";
+            const visual = TYPE_VISUALS[item.kind];
+            const Icon = visual.Icon;
 
             return (
               <article
                 key={`${item.kind}-${item.id}`}
-                className="flex flex-col justify-between rounded-lg border border-slate-200 bg-white p-5 space-y-3"
+                className="group flex flex-col overflow-hidden rounded-md border-2 border-slate-200 bg-white shadow-xs transition-all hover:-translate-y-0.5 hover:border-blue-800 hover:shadow-sm"
               >
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-semibold text-slate-600">
-                      {item.externalId}
-                    </span>
-                    <span className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${badgeStyle}`}>
-                      {item.kind.replace(/_/g, " ")}
-                    </span>
-                  </div>
+                <div className={`h-1.5 w-full ${visual.bar}`} aria-hidden="true" />
 
-                  <h2 className="text-base font-bold text-slate-900">
-                    {locale === "hi" ? item.titleHi : item.titleEn}
-                  </h2>
-                  <p className="text-xs text-slate-600">{item.description}</p>
-                  <p className="text-[11px] text-slate-500">
-                    Provider: {item.provider}
-                    {item.durationHours !== null ? ` · ${item.durationHours}h` : ""}
-                  </p>
-
-                  <div className="flex flex-wrap gap-1.5">
-                    {item.competencyCodes.map((code) => (
-                      <span
-                        key={code}
-                        className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-800"
-                      >
-                        {code}
+                {item.youtubeVideoId && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveVideo(item)}
+                    className="relative block aspect-video w-full overflow-hidden bg-slate-900 text-left"
+                    aria-label={`Play lecture: ${item.titleEn}`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={`https://i.ytimg.com/vi/${item.youtubeVideoId}/hqdefault.jpg`}
+                      alt={item.titleEn}
+                      className="h-full w-full object-cover opacity-90 transition-opacity group-hover:opacity-100"
+                    />
+                    <span className="absolute inset-0 flex items-center justify-center bg-slate-950/25">
+                      <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-red-600/95 text-white shadow-md">
+                        <PlayCircle className="h-6 w-6" aria-hidden="true" />
                       </span>
-                    ))}
-                  </div>
+                    </span>
+                  </button>
+                )}
 
-                  {item.batches.length > 0 && (
-                    <div className="rounded border border-slate-200 bg-slate-50 p-2 text-xs">
-                      {item.batches.map((b) => (
-                        <div key={b.id} className="flex flex-wrap justify-between gap-2">
-                          <span className="font-mono font-semibold text-slate-800">
-                            {b.batchCode}
-                          </span>
-                          <span className="text-slate-600">{b.startDate.slice(0, 10)}</span>
-                          <span className="font-mono text-slate-700">
-                            Seats: {b.seatsBooked}/{b.seatCapacity}
-                          </span>
-                        </div>
+                <div className="flex flex-1 flex-col justify-between p-4 space-y-3">
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${visual.badge}`}
+                      >
+                        <Icon className="h-3 w-3" aria-hidden="true" />
+                        {visual.label}
+                      </span>
+                      <span className="font-mono text-[11px] font-semibold text-slate-500">
+                        {item.externalId}
+                      </span>
+                    </div>
+
+                    <h2 className="text-sm font-bold leading-snug text-slate-900">
+                      {locale === "hi" ? item.titleHi : item.titleEn}
+                    </h2>
+                    <p className="line-clamp-2 text-xs leading-relaxed text-slate-600">
+                      {item.description}
+                    </p>
+                    <p className="text-[11px] font-medium text-slate-500">
+                      {item.provider}
+                      {item.durationHours !== null ? ` · ${item.durationHours}h` : ""}
+                    </p>
+
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      {item.competencyCodes.map((code) => (
+                        <button
+                          key={code}
+                          type="button"
+                          onClick={() => updateFilters({ competency: code })}
+                          className="rounded border border-slate-200 bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-800 hover:border-blue-800 hover:bg-blue-50 hover:text-blue-900"
+                        >
+                          {code}
+                        </button>
                       ))}
                     </div>
-                  )}
-                </div>
 
-                <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
-                  {item.youtubeVideoId && (
-                    <button
-                      type="button"
-                      onClick={() => setActiveVideo(item)}
-                      className="rounded bg-blue-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-950"
-                    >
-                      Watch Lecture
-                    </button>
-                  )}
-                  {item.chunks && item.chunks.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setReadingMaterial(item)}
-                      className="rounded bg-blue-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-950"
-                    >
-                      Read Material
-                    </button>
-                  )}
-                  {item.resourceUrl && (
-                    <a
-                      href={item.resourceUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
-                    >
-                      {item.youtubeVideoId ? "Open on YouTube ↗" : "Open Resource ↗"}
-                    </a>
-                  )}
+                    {item.batches.length > 0 && (
+                      <div className="rounded border border-slate-200 bg-slate-50 p-2 text-[11px]">
+                        {item.batches.map((b) => (
+                          <div key={b.id} className="flex flex-wrap justify-between gap-2">
+                            <span className="font-mono font-semibold text-slate-800">
+                              {b.batchCode}
+                            </span>
+                            <span className="text-slate-600">{b.startDate.slice(0, 10)}</span>
+                            <span className="font-mono text-slate-700">
+                              {b.seatsBooked}/{b.seatCapacity} seats
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+                    {item.youtubeVideoId && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveVideo(item)}
+                        className="rounded-md bg-blue-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-950"
+                      >
+                        Watch Lecture
+                      </button>
+                    )}
+                    {item.chunks && item.chunks.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setReadingMaterial(item)}
+                        className="rounded-md bg-blue-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-950"
+                      >
+                        Read Chapters
+                      </button>
+                    )}
+                    {item.resourceUrl && (
+                      <a
+                        href={item.resourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                      >
+                        {item.youtubeVideoId
+                          ? "Open on YouTube"
+                          : item.kind === "STUDY_MATERIAL"
+                            ? "Open Book / PDF"
+                            : "Open Resource"}
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      </a>
+                    )}
+                  </div>
                 </div>
               </article>
             );
@@ -215,7 +300,7 @@ export function LibraryBrowser({
           role="dialog"
           aria-modal="true"
           aria-label={activeVideo.titleEn}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
         >
           <div className="w-full max-w-3xl rounded-lg bg-white p-4 shadow-xl space-y-3">
             <div className="flex items-start justify-between gap-4">
@@ -259,7 +344,7 @@ export function LibraryBrowser({
           role="dialog"
           aria-modal="true"
           aria-label={readingMaterial.titleEn}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
         >
           <div className="max-h-[85vh] w-full max-w-3xl overflow-y-auto rounded-lg bg-white p-5 shadow-xl space-y-4">
             <div className="flex items-start justify-between gap-4">

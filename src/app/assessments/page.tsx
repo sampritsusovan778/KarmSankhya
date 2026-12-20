@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Clock, ShieldAlert, FileCheck2, Award } from "lucide-react";
 import { getCurrentSession } from "@/lib/auth/session";
 import { MESSAGES } from "@/lib/i18n/messages";
 import { getActiveLocale } from "@/lib/i18n/server";
@@ -7,6 +8,7 @@ import { listCompetencyOntology } from "@/modules/competency";
 import { getActiveExamQuestions, listTrainingMaterials } from "@/modules/assessment-ai";
 import { AppShell } from "@/components/app-shell";
 import { TrainerMaterialPanel } from "@/components/trainer-material-panel";
+import { ProctorReadinessPanel } from "@/components/proctor-readiness-panel";
 
 export default async function AssessmentsPage() {
   const session = await getCurrentSession();
@@ -16,9 +18,9 @@ export default async function AssessmentsPage() {
   const m = MESSAGES[locale];
   const isStaff = session.role === "TRAINER" || session.role === "ADMIN";
 
-  const [materials, activeQuestions, competencies] = await Promise.all([
-    listTrainingMaterials(session),
+  const [activeQuestions, materials, competencies] = await Promise.all([
     getActiveExamQuestions(session),
+    isStaff ? listTrainingMaterials(session) : Promise.resolve([]),
     isStaff ? listCompetencyOntology(session) : Promise.resolve([]),
   ]);
 
@@ -31,26 +33,27 @@ export default async function AssessmentsPage() {
               {m.headingAssessments}
             </h1>
             <p className="mt-1 text-sm text-slate-600">
-              Only SME-reviewed <code className="font-mono text-xs">ACTIVE</code> items appear in
-              learner assessments. Every question is linked to a provenance chunk.
+              {isStaff
+                ? "Manage material ingestion, generate DRAFT MCQs, and audit proctored attempts."
+                : "Review exam scoring methodology, anti-cheat rules, and complete the webcam readiness check before starting."}
             </p>
           </div>
-          <div className="flex gap-2">
-            <Link
-              href="/assessments/exam"
-              className="rounded bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-950"
-            >
-              {m.actionTakeExam} ({activeQuestions.length})
-            </Link>
-            {isStaff && (
+          {isStaff && (
+            <div className="flex gap-2">
+              <Link
+                href="/assessments/exam"
+                className="rounded bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-950"
+              >
+                {m.actionTakeExam} ({activeQuestions.length})
+              </Link>
               <Link
                 href="/assessments/review"
                 className="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100"
               >
                 {m.actionSmeQueue}
               </Link>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
         {isStaff ? (
@@ -76,24 +79,66 @@ export default async function AssessmentsPage() {
             }))}
           />
         ) : (
-          <section className="rounded-lg border border-blue-200 bg-blue-50/50 p-6">
-            <h2 className="text-base font-bold text-slate-900">
-              Looking for study manuals and video lectures?
-            </h2>
-            <p className="mt-1 text-sm text-slate-700">
-              All approved MoSPI/NSSTA training materials, open-access manuals, and verified video
-              lectures now live in the unified Learning Library. This page is dedicated to
-              proctored competency assessments.
-            </p>
-            <div className="mt-4">
-              <Link
-                href="/catalog?tab=materials"
-                className="inline-flex rounded bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-950"
-              >
-                Open Study Materials in Library →
-              </Link>
-            </div>
-          </section>
+          <div className="space-y-6">
+            {/* Exam Methods & Scoring Rules */}
+            <section className="space-y-3" aria-labelledby="methods-heading">
+              <h2 id="methods-heading" className="text-base font-bold text-slate-900">
+                Exam Methods &amp; Scoring Rules
+              </h2>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <article className="rounded-md border-2 border-slate-200 bg-white p-4">
+                  <FileCheck2 className="h-5 w-5 text-blue-900" aria-hidden="true" />
+                  <h3 className="mt-2.5 text-sm font-bold text-slate-900">Blueprint-Locked MCQs</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                    Questions are shuffled server-side per attempt from SME-approved ACTIVE items
+                    only. Answer keys never leave the server.
+                  </p>
+                </article>
+                <article className="rounded-md border-2 border-slate-200 bg-white p-4">
+                  <Clock className="h-5 w-5 text-blue-900" aria-hidden="true" />
+                  <h3 className="mt-2.5 text-sm font-bold text-slate-900">Server-Verified Timer</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                    Countdown begins when you start the attempt and auto-submits when expired.
+                    Overtime submissions are flagged server-side.
+                  </p>
+                </article>
+                <article className="rounded-md border-2 border-slate-200 bg-white p-4">
+                  <Award className="h-5 w-5 text-emerald-800" aria-hidden="true" />
+                  <h3 className="mt-2.5 text-sm font-bold text-slate-900">Ledger Credit &amp; Lift</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                    Clean submissions update your Competency Evidence Ledger with distractor-level
+                    explanations and provenance citations.
+                  </p>
+                </article>
+                <article className="rounded-md border-2 border-slate-200 bg-white p-4">
+                  <ShieldAlert className="h-5 w-5 text-red-700" aria-hidden="true" />
+                  <h3 className="mt-2.5 text-sm font-bold text-slate-900">Flagged Attempts</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                    Auto-submitted or terminated sessions withhold automated L3/L4 credit until
+                    reviewed by an NSSTA Trainer or Admin SME.
+                  </p>
+                </article>
+              </div>
+            </section>
+
+            {/* Proctored Rules */}
+            <section className="rounded-lg border border-amber-300 bg-amber-50/60 p-5 space-y-2.5">
+              <h2 className="text-sm font-bold uppercase tracking-wide text-amber-950">
+                Proctored Assessment Rules (Mandatory)
+              </h2>
+              <ul className="grid grid-cols-1 gap-2 text-xs text-amber-950 sm:grid-cols-2">
+                <li>• Keep webcam active and face clearly illuminated &amp; centered.</li>
+                <li>• Continuous fullscreen lock is enforced (F11 / Escape blocked).</li>
+                <li>• Do not switch tabs, minimize the window, or open other apps.</li>
+                <li>• Copy, cut, paste, print, save, right-click, and DevTools are disabled.</li>
+                <li>• <strong>3-Strike Policy:</strong> 3 violations trigger immediate auto-submission.</li>
+                <li>• Privacy-first: Zero raw video frames are uploaded to any server.</li>
+              </ul>
+            </section>
+
+            {/* Interactive Webcam Readiness Panel */}
+            <ProctorReadinessPanel activeQuestionCount={activeQuestions.length} />
+          </div>
         )}
       </div>
     </AppShell>

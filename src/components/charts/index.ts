@@ -1,3 +1,4 @@
+export { CompetencyStatusPie } from "./competency-status-pie";
 export { DashboardSectionTabs, type DashboardTabItem } from "./dashboard-section-tabs";
 export { DivisionHeatmapMatrix } from "./division-heatmap-matrix";
 export { DomainProficiencyChart } from "./domain-proficiency-chart";

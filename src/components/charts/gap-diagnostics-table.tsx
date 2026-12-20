@@ -3,9 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import type { GapItem, GapPriority } from "@/modules/competency/gap-domain";
-import type { BenchmarkKind } from "@/modules/competency/domain";
 import type { Locale } from "@/lib/i18n/messages";
-import { LENS_LABELS, PRIORITY_BADGE_STYLES, formatDomainShort } from "./chart-labels";
+import { PRIORITY_BADGE_STYLES } from "./chart-labels";
 
 interface GapDiagnosticsTableProps {
   items: GapItem[];
@@ -24,13 +23,6 @@ const PRIORITY_FILTERS: readonly ("ALL" | GapPriority)[] = [
   "MET",
 ] as const;
 
-const LENS_FILTERS: readonly ("ALL" | BenchmarkKind)[] = [
-  "ALL",
-  "CURRENT_ROLE",
-  "DIVISIONAL_MANDATE",
-  "CAREER_PROGRESSION",
-] as const;
-
 export function GapDiagnosticsTable({
   items,
   locale,
@@ -39,11 +31,9 @@ export function GapDiagnosticsTable({
   subjectCadre,
 }: GapDiagnosticsTableProps) {
   const [priorityFilter, setPriorityFilter] = useState<"ALL" | GapPriority>("ALL");
-  const [lensFilter, setLensFilter] = useState<"ALL" | BenchmarkKind>("ALL");
 
   const filtered = items.filter((item) => {
     if (priorityFilter !== "ALL" && item.priority !== priorityFilter) return false;
-    if (lensFilter !== "ALL" && item.kind !== lensFilter) return false;
     return true;
   });
 
@@ -60,48 +50,25 @@ export function GapDiagnosticsTable({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter by lens">
-            <span className="mr-1 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
-              Lens:
-            </span>
-            {LENS_FILTERS.map((lens) => (
-              <button
-                key={lens}
-                type="button"
-                aria-pressed={lensFilter === lens}
-                onClick={() => setLensFilter(lens)}
-                className={`rounded px-2 py-1 text-[11px] font-semibold transition-colors ${
-                  lensFilter === lens
-                    ? "bg-blue-900 text-white"
-                    : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-200"
-                }`}
-              >
-                {lens === "ALL" ? "All" : (LENS_LABELS[lens]?.short ?? lens)}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter by priority">
-            <span className="mr-1 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
-              Priority:
-            </span>
-            {PRIORITY_FILTERS.map((priority) => (
-              <button
-                key={priority}
-                type="button"
-                aria-pressed={priorityFilter === priority}
-                onClick={() => setPriorityFilter(priority)}
-                className={`rounded px-2 py-1 text-[11px] font-semibold transition-colors ${
-                  priorityFilter === priority
-                    ? "bg-slate-900 text-white"
-                    : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-200"
-                }`}
-              >
-                {priority === "ALL" ? "All" : priority}
-              </button>
-            ))}
-          </div>
+        <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter by priority">
+          <span className="mr-1 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+            Priority:
+          </span>
+          {PRIORITY_FILTERS.map((priority) => (
+            <button
+              key={priority}
+              type="button"
+              aria-pressed={priorityFilter === priority}
+              onClick={() => setPriorityFilter(priority)}
+              className={`rounded px-2 py-1 text-[11px] font-semibold transition-colors ${
+                priorityFilter === priority
+                  ? "bg-slate-900 text-white"
+                  : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-200"
+              }`}
+            >
+              {priority === "ALL" ? "All" : priority}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -111,31 +78,25 @@ export function GapDiagnosticsTable({
             <tr>
               <th scope="col" className="px-4 py-2.5">Priority</th>
               <th scope="col" className="px-4 py-2.5">Competency</th>
-              <th scope="col" className="px-4 py-2.5">Domain</th>
-              <th scope="col" className="px-4 py-2.5">Lens</th>
-              <th scope="col" className="px-4 py-2.5 text-right">Effective</th>
               <th scope="col" className="px-4 py-2.5 text-right">Target</th>
               <th scope="col" className="px-4 py-2.5 text-right">Gap</th>
-              <th scope="col" className="px-4 py-2.5">Diagnostic</th>
+              <th scope="col" className="px-4 py-2.5">Action / Diagnostic</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {items.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-4 py-8 text-center text-xs text-slate-600">
+                <td colSpan={5} className="px-4 py-8 text-center text-xs text-slate-600">
                   No role benchmarks configured for {subjectDesignation} ({subjectCadre}).
                 </td>
               </tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-4 py-8 text-center text-xs text-slate-600">
+                <td colSpan={5} className="px-4 py-8 text-center text-xs text-slate-600">
                   No benchmarks match the selected filters.{" "}
                   <button
                     type="button"
-                    onClick={() => {
-                      setLensFilter("ALL");
-                      setPriorityFilter("ALL");
-                    }}
+                    onClick={() => setPriorityFilter("ALL")}
                     className="font-semibold text-blue-900 underline"
                   >
                     Clear filters
@@ -162,16 +123,6 @@ export function GapDiagnosticsTable({
                     {item.diagnosticReason && (
                       <p className="mt-0.5 text-[11px] text-amber-900">{item.diagnosticReason}</p>
                     )}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-2.5 text-xs text-slate-700">
-                    {formatDomainShort(item.domain)}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-2.5 text-xs text-slate-700">
-                    {LENS_LABELS[item.kind]?.full ?? item.kind}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-2.5 text-right font-mono text-xs tabular-nums text-slate-800">
-                    {item.effectiveLevel !== null ? `L${item.effectiveLevel}` : "—"} (
-                    {Math.round(item.confidence * 100)}%)
                   </td>
                   <td className="whitespace-nowrap px-4 py-2.5 text-right font-mono text-xs font-semibold tabular-nums text-slate-900">
                     L{item.targetLevel}

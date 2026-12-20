@@ -7,6 +7,7 @@ import {
   stepFaceDebounce,
   type FaceDebounceState,
 } from "@/modules/assessment-ai/domain";
+import { CanvasPresenceMonitor } from "@/lib/proctoring/face-monitor";
 
 export type FaceBadgeStatus =
   | "INITIALIZING"
@@ -14,9 +15,10 @@ export type FaceBadgeStatus =
   | "FACE LOCKED"
   | "NO FACE DETECTED"
   | "MULTIPLE FACES"
+  | "DARK FRAME"
   | "CAMERA LOST";
 
-const DETECT_INTERVAL_MS = 1500;
+const DETECT_INTERVAL_MS = 2500;
 const MEDIAPIPE_WASM_CDN =
   "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/wasm";
 const BLAZEFACE_MODEL_URL =
@@ -33,6 +35,7 @@ export function useFaceProctor({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const detectorRef = useRef<FaceDetector | null>(null);
+  const canvasMonitorRef = useRef<CanvasPresenceMonitor | null>(null);
   const debounceRef = useRef<FaceDebounceState>(createFaceDebounceState());
   const onAnomalyRef = useRef(onAnomaly);
   onAnomalyRef.current = onAnomaly;
@@ -85,9 +88,16 @@ export function useFaceProctor({
         audio: false,
       });
       streamRef.current = stream;
+      canvasMonitorRef.current = new CanvasPresenceMonitor();
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
-        await videoRef.current.play().catch(() => undefined);
+        videoRef.current.muted = true;
+        videoRef.current.playsInline = true;
+        try {
+          await videoRef.current.play();
+        } catch {
+          // Playback settles after metadata loads.
+        }
       }
       setCameraReady(true);
       void initDetector();
@@ -152,9 +162,59 @@ export function useFaceProctor({
 
       const detector = detectorRef.current;
       if (!detector) {
-        // Track is live while model finishes initializing or is blocked offline.
-        setFaceCount(1);
-        setStatus("FACE LOCKED");
+        const monitor = canvasMonitorRef.current;
+        if (!monitor) {
+          setFaceCount(1);
+          setStatus("FACE LOCKED");
+          return;
+        }
+        void monitor.inspect(video, stream).then((res) => {
+          if (res.status === "CAMERA_LOST") {
+            setFaceCount(0);
+            setStatus("CAMERA LOST");
+            if (active) onAnomalyRef.current("CAMERA_LOST", res.detail);
+          } else if (res.status === "DARK_FRAME") {
+            setFaceCount(0);
+            setStatus("DARK FRAME");
+            if (active) {
+              const step = stepFaceDebounce(debounceRef.current, "NO_FACE", Date.now(), 2, 12_000);
+              debounceRef.current = step.nextState;
+              if (step.shouldFire) onAnomalyRef.current("NO_FACE", res.detail);
+            }
+          } else if (res.status === "MULTIPLE_FACES") {
+            setFaceCount(res.faceCount);
+            setStatus("MULTIPLE FACES");
+            if (active) {
+              const step = stepFaceDebounce(
+                debounceRef.current,
+                "MULTIPLE_FACES",
+                Date.now(),
+                2,
+                12_000
+              );
+              debounceRef.current = step.nextState;
+              if (step.shouldFire) onAnomalyRef.current("MULTIPLE_FACES", res.detail);
+            }
+          } else if (res.status === "NO_FACE") {
+            setFaceCount(0);
+            setStatus("NO FACE DETECTED");
+            if (active) {
+              const step = stepFaceDebounce(debounceRef.current, "NO_FACE", Date.now(), 2, 12_000);
+              debounceRef.current = step.nextState;
+              if (step.shouldFire) onAnomalyRef.current("NO_FACE", res.detail);
+            }
+          } else {
+            setFaceCount(1);
+            setStatus("FACE LOCKED");
+            debounceRef.current = stepFaceDebounce(
+              debounceRef.current,
+              "OK",
+              Date.now(),
+              2,
+              12_000
+            ).nextState;
+          }
+        });
         return;
       }
 

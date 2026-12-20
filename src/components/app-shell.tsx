@@ -3,6 +3,7 @@ import type { SessionUser } from "@/lib/auth/types";
 import { MESSAGES, type Locale } from "@/lib/i18n/messages";
 import { LanguageToggle } from "./language-toggle";
 import { LogoutButton } from "./logout-button";
+import { NavDrawer } from "./nav-drawer";
 
 interface AppShellProps {
   user: SessionUser;
@@ -14,15 +15,21 @@ interface AppShellProps {
 export function AppShell({ user, locale, activePath, children }: AppShellProps) {
   const m = MESSAGES[locale];
 
-  const navItems = [
-    { href: "/dashboard", label: m.navOverview, visible: true },
-    { href: "/competencies", label: m.navCompetencies, visible: true },
-    { href: "/catalog", label: m.navCatalog, visible: true },
-    { href: "/idp", label: m.navIdp, visible: true },
-    { href: "/assessments", label: m.navAssessments, visible: true },
-    { href: "/catalog/sync", label: m.navSync, visible: user.role === "ADMIN" },
-    { href: "/audit", label: m.navAudit, visible: user.role === "ADMIN" },
-  ].filter((item) => item.visible);
+  const primaryItems = [
+    { href: "/dashboard", label: m.navOverview },
+    { href: "/competencies", label: m.navCompetencies },
+    { href: "/catalog", label: m.navCatalog },
+    { href: "/idp", label: m.navIdp },
+    { href: "/assessments", label: m.navAssessments },
+  ];
+
+  const adminItems =
+    user.role === "ADMIN"
+      ? [
+          { href: "/catalog/sync", label: m.navSync },
+          { href: "/audit", label: m.navAudit },
+        ]
+      : [];
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -33,12 +40,25 @@ export function AppShell({ user, locale, activePath, children }: AppShellProps) 
         {m.skipToContent}
       </a>
 
-      <div className="h-1 w-full bg-gradient-to-r from-amber-600 via-white to-emerald-700" aria-hidden="true" />
+      <div
+        className="h-1 w-full bg-gradient-to-r from-amber-600 via-white to-emerald-700"
+        aria-hidden="true"
+      />
 
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-md bg-blue-900 text-sm font-bold text-white" aria-hidden="true">
+            <NavDrawer
+              primaryItems={primaryItems}
+              adminItems={adminItems}
+              adminSectionLabel={locale === "hi" ? "प्रशासन" : "Administration"}
+              appName={m.appName}
+              activePath={activePath}
+            />
+            <div
+              className="flex h-9 w-9 items-center justify-center rounded-md bg-blue-900 text-sm font-bold text-white"
+              aria-hidden="true"
+            >
               SK
             </div>
             <div>
@@ -62,28 +82,6 @@ export function AppShell({ user, locale, activePath, children }: AppShellProps) 
             <LogoutButton label={m.signOut} />
           </div>
         </div>
-
-        <nav aria-label="Primary navigation" className="border-t border-slate-100 bg-slate-50/70">
-          <div className="mx-auto flex max-w-7xl items-center gap-2 overflow-x-auto px-4 py-2 sm:px-6">
-            {navItems.map((item) => {
-              const active = activePath === item.href;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={active ? "page" : undefined}
-                  className={`whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                    active
-                      ? "bg-blue-900 text-white"
-                      : "text-slate-700 hover:bg-slate-200 hover:text-slate-900"
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-          </div>
-        </nav>
       </header>
 
       <main id="main-content" className="mx-auto max-w-7xl px-4 py-8 sm:px-6">

@@ -8,15 +8,12 @@ import {
   listOfficialsForSelect,
 } from "@/modules/competency";
 import { AppShell } from "@/components/app-shell";
+import { CompetencyStatusPie } from "@/components/charts";
 import { CompetencyEvidenceForm } from "@/components/competency-evidence-form";
-import { CompetencyLectureButtons } from "@/components/competency-lecture-modal";
-
-const DOMAIN_LABELS: Record<string, string> = {
-  STATISTICAL: "Statistical",
-  TECHNICAL: "Technical",
-  DIGITAL_GOVERNANCE: "Digital Governance",
-  BEHAVIOURAL_MANAGERIAL: "Behavioural / Managerial",
-};
+import {
+  CompetencyExplorer,
+  type ExplorerCompetencyRow,
+} from "@/components/competency-explorer";
 
 export default async function CompetenciesPage({
   searchParams,
@@ -42,11 +39,44 @@ export default async function CompetenciesPage({
     listOfficialsForSelect(session),
   ]);
 
-  const activeCount = matrix.rows.filter((r) => r.effective.effectiveLevel !== null).length;
+  const activeCount = matrix.rows.filter(
+    (r) => r.effective.effectiveLevel !== null
+  ).length;
   const expiredCount = matrix.rows.filter((r) => r.effective.isExpired).length;
   const lowConfCount = matrix.rows.filter(
     (r) => r.targetLevel !== null && r.effective.isLowConfidence
   ).length;
+
+  const explorerRows: ExplorerCompetencyRow[] = matrix.rows.map((row) => ({
+    competencyId: row.competencyId,
+    code: row.code,
+    domain: row.domain,
+    nameEn: row.nameEn,
+    nameHi: row.nameHi,
+    descriptionEn: row.descriptionEn,
+    descriptionHi: row.descriptionHi,
+    validityMonths: row.validityMonths,
+    rubrics: row.rubrics,
+    targetLevel: row.targetLevel,
+    effectiveLevel: row.effective.effectiveLevel,
+    confidence: row.effective.confidence,
+    isExpired: row.effective.isExpired,
+    isLowConfidence: row.effective.isLowConfidence,
+    hasManualOverride: row.effective.hasManualOverride,
+    recentEvidence: row.recentEvidence.map((ev) => ({
+      id: ev.id,
+      source: ev.source,
+      level: ev.level,
+      weight: ev.weight,
+      confidence: ev.confidence,
+      notes: ev.notes,
+      observedAt: ev.observedAt,
+      expiresAt: ev.expiresAt,
+      verifiedByEmail: ev.verifiedByEmail,
+    })),
+    lectures: row.lectures,
+    studyMaterialCount: row.studyMaterialCount,
+  }));
 
   return (
     <AppShell user={session} locale={locale} activePath="/competencies">
@@ -57,9 +87,12 @@ export default async function CompetenciesPage({
               {m.headingCompetencies}
             </h1>
             <p className="mt-1 text-sm text-slate-600">
-              Subject: <span className="font-semibold text-slate-900">{matrix.subject.fullName}</span>{" "}
-              ({matrix.subject.employeeCode} · {matrix.subject.designation} · {matrix.subject.cadre} ·{" "}
-              {matrix.subject.divisionCode})
+              Subject:{" "}
+              <span className="font-semibold text-slate-900">
+                {matrix.subject.fullName}
+              </span>{" "}
+              ({matrix.subject.employeeCode} · {matrix.subject.designation} ·{" "}
+              {matrix.subject.cadre} · {matrix.subject.divisionCode})
             </p>
           </div>
 
@@ -107,124 +140,14 @@ export default async function CompetenciesPage({
           </div>
         )}
 
-        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="rounded-lg border border-slate-200 bg-white p-4">
-            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Active Verified Skills
-            </dt>
-            <dd className="mt-1 text-2xl font-bold text-slate-900">
-              {activeCount} / {matrix.rows.length}
-            </dd>
-          </div>
-          <div className="rounded-lg border border-slate-200 bg-white p-4">
-            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Low-Confidence Targets
-            </dt>
-            <dd className="mt-1 text-2xl font-bold text-amber-800">{lowConfCount}</dd>
-          </div>
-          <div className="rounded-lg border border-slate-200 bg-white p-4">
-            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Expired Evidence Entries
-            </dt>
-            <dd className="mt-1 text-2xl font-bold text-red-800">{expiredCount}</dd>
-          </div>
-        </dl>
+        <CompetencyStatusPie
+          activeVerifiedCount={activeCount}
+          lowConfidenceCount={lowConfCount}
+          expiredCount={expiredCount}
+          totalCompetencies={matrix.rows.length}
+        />
 
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-          <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-            <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-600">
-              <tr>
-                <th scope="col" className="px-4 py-3">Code</th>
-                <th scope="col" className="px-4 py-3">Domain</th>
-                <th scope="col" className="px-4 py-3">Competency</th>
-                <th scope="col" className="px-4 py-3">Target</th>
-                <th scope="col" className="px-4 py-3">Effective</th>
-                <th scope="col" className="px-4 py-3">Confidence</th>
-                <th scope="col" className="px-4 py-3">Status</th>
-                <th scope="col" className="px-4 py-3">Learning Resources</th>
-                <th scope="col" className="px-4 py-3">Ledger Entries</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {matrix.rows.map((row) => {
-                const effLevel = row.effective.effectiveLevel;
-                const statusBadge = row.effective.isExpired
-                  ? { label: "EXPIRED", cls: "bg-red-50 text-red-800 border-red-200" }
-                  : effLevel === null
-                    ? { label: "NO EVIDENCE", cls: "bg-slate-100 text-slate-700 border-slate-200" }
-                    : row.effective.hasManualOverride
-                      ? { label: "OVERRIDE", cls: "bg-indigo-50 text-indigo-800 border-indigo-200" }
-                      : row.effective.isLowConfidence
-                        ? { label: "LOW CONFIDENCE", cls: "bg-amber-50 text-amber-900 border-amber-200" }
-                        : { label: "VERIFIED", cls: "bg-emerald-50 text-emerald-900 border-emerald-200" };
-
-                return (
-                  <tr key={row.competencyId} className="align-top hover:bg-slate-50">
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-semibold text-slate-900">
-                      {row.code}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-700">
-                      {DOMAIN_LABELS[row.domain] ?? row.domain}
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-slate-900">
-                        {locale === "hi" ? row.nameHi : row.nameEn}
-                      </p>
-                      <details className="mt-1 text-xs text-slate-600">
-                        <summary className="cursor-pointer font-medium text-blue-900 hover:underline">
-                          View L1–L5 rubric ({row.validityMonths} mo validity)
-                        </summary>
-                        <ul className="mt-2 space-y-1 rounded border border-slate-200 bg-slate-50 p-2.5">
-                          <li><strong>L1:</strong> {row.rubrics.l1}</li>
-                          <li><strong>L2:</strong> {row.rubrics.l2}</li>
-                          <li><strong>L3:</strong> {row.rubrics.l3}</li>
-                          <li><strong>L4:</strong> {row.rubrics.l4}</li>
-                          <li><strong>L5:</strong> {row.rubrics.l5}</li>
-                        </ul>
-                      </details>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-800">
-                      {row.targetLevel !== null ? `L${row.targetLevel}` : "—"}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-sm font-bold text-slate-900">
-                      {effLevel !== null ? `L${effLevel}` : "—"}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-700">
-                      {Math.round(row.effective.confidence * 100)}%
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <span
-                        className={`inline-flex rounded border px-2 py-0.5 text-[11px] font-semibold ${statusBadge.cls}`}
-                      >
-                        {statusBadge.label}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <CompetencyLectureButtons
-                        competencyCode={row.code}
-                        lectures={row.lectures}
-                        studyMaterialCount={row.studyMaterialCount}
-                      />
-                    </td>
-                    <td className="px-4 py-3 text-xs text-slate-600">
-                      {row.recentEvidence.length === 0 ? (
-                        <span>0 entries</span>
-                      ) : (
-                        <ul className="space-y-1">
-                          {row.recentEvidence.map((ev) => (
-                            <li key={ev.id} className="font-mono text-[11px]">
-                              {ev.source} · L{ev.level} (w={ev.weight})
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <CompetencyExplorer rows={explorerRows} locale={locale} />
 
         {(session.role === "ADMIN" || session.role === "TRAINER") && (
           <section className="space-y-2">
