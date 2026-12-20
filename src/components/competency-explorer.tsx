@@ -3,13 +3,15 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BookOpen, ChevronRight, ExternalLink, Play, X } from "lucide-react";
-import type { Locale } from "@/lib/i18n/messages";
+import { MESSAGES, type Locale } from "@/lib/i18n/messages";
 
 export interface ExplorerLectureRef {
-  externalId: string;
+  id: string;
   titleEn: string;
-  provider: string;
-  youtubeVideoId: string;
+  titleHi: string;
+  youtubeVideoId: string | null;
+  resourceUrl: string | null;
+  durationHours: number;
 }
 
 export interface ExplorerEvidenceItem {
@@ -33,13 +35,6 @@ export interface ExplorerCompetencyRow {
   descriptionEn: string;
   descriptionHi: string;
   validityMonths: number;
-  rubrics: {
-    l1: string;
-    l2: string;
-    l3: string;
-    l4: string;
-    l5: string;
-  };
   targetLevel: number | null;
   effectiveLevel: number | null;
   confidence: number;
@@ -49,6 +44,13 @@ export interface ExplorerCompetencyRow {
   recentEvidence: ExplorerEvidenceItem[];
   lectures: ExplorerLectureRef[];
   studyMaterialCount: number;
+}
+
+interface ActiveVideoState {
+  competencyCode: string;
+  title: string;
+  videoId: string;
+  externalUrl: string;
 }
 
 const DOMAIN_LABELS: Record<string, string> = {
@@ -92,6 +94,47 @@ function formatDateShort(iso: string | null): string {
   });
 }
 
+function extractYouTubeVideoId(
+  youtubeVideoId: string | null,
+  resourceUrl: string | null
+): string | null {
+  const direct = youtubeVideoId?.trim();
+  if (direct && /^[A-Za-z0-9_-]{6,}$/.test(direct)) {
+    return direct;
+  }
+  if (!resourceUrl) return null;
+
+  try {
+    const parsed = new URL(resourceUrl);
+    const host = parsed.hostname.replace(/^www\./, "").toLowerCase();
+
+    if (host === "youtu.be") {
+      const seg = parsed.pathname.split("/").filter(Boolean)[0];
+      return seg && /^[A-Za-z0-9_-]{6,}$/.test(seg) ? seg : null;
+    }
+
+    if (host === "youtube.com" || host === "m.youtube.com" || host === "youtube-nocookie.com") {
+      const vParam = parsed.searchParams.get("v")?.trim();
+      if (vParam && /^[A-Za-z0-9_-]{6,}$/.test(vParam)) {
+        return vParam;
+      }
+      // Playlist-only or non-video URLs cannot be embedded as a single video player.
+      if (parsed.searchParams.get("list")) {
+        return null;
+      }
+      const parts = parsed.pathname.split("/").filter(Boolean);
+      const embedIdx = parts.findIndex((p) => p === "embed" || p === "shorts");
+      const candidate = embedIdx >= 0 ? parts[embedIdx + 1] : undefined;
+      if (candidate && /^[A-Za-z0-9_-]{6,}$/.test(candidate)) {
+        return candidate;
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export function CompetencyExplorer({
   rows,
   locale,
@@ -100,14 +143,15 @@ export function CompetencyExplorer({
   locale: Locale;
 }) {
   const [selected, setSelected] = useState<ExplorerCompetencyRow | null>(null);
-  const [activeLecture, setActiveLecture] = useState<ExplorerLectureRef | null>(null);
+  const [activeVideo, setActiveVideo] = useState<ActiveVideoState | null>(null);
+  const timelineHeading = MESSAGES[locale].timelineHeading;
 
   useEffect(() => {
-    if (!selected && !activeLecture) return;
+    if (!selected && !activeVideo) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (activeLecture) {
-          setActiveLecture(null);
+        if (activeVideo) {
+          setActiveVideo(null);
         } else {
           setSelected(null);
         }
@@ -115,7 +159,24 @@ export function CompetencyExplorer({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selected, activeLecture]);
+  }, [selected, activeVideo]);
+
+  const handleOpenLecture = (competencyCode: string, lec: ExplorerLectureRef) => {
+    const title = locale === "hi" ? lec.titleHi : lec.titleEn;
+    const videoId = extractYouTubeVideoId(lec.youtubeVideoId, lec.resourceUrl);
+    if (videoId) {
+      setActiveVideo({
+        competencyCode,
+        title,
+        videoId,
+        externalUrl: lec.resourceUrl ?? `https://www.youtube.com/watch?v=${videoId}`,
+      });
+      return;
+    }
+    if (lec.resourceUrl) {
+      window.open(lec.resourceUrl, "_blank", "noopener,noreferrer");
+    }
+  };
 
   if (rows.length === 0) {
     return (
@@ -133,7 +194,7 @@ export function CompetencyExplorer({
             Competency Blocks ({rows.length})
           </h2>
           <p className="text-xs text-slate-600">
-            Select any block to inspect L1–L5 rubrics, evidence history, lectures, and library resources.
+            Select any block to inspect mapped lectures, library resources, and evidence history.
           </p>
         </div>
 
@@ -150,13 +211,12 @@ export function CompetencyExplorer({
                 type="button"
                 onClick={() => {
                   setSelected(row);
-                  setActiveLecture(null);
+                  setActiveVideo(null);
                 }}
                 aria-haspopup="dialog"
-                className={`group flex flex-col justify-between rounded-md border-2 border-slate-200 border-t-4 ${accent} bg-white p-4 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-blue-800 hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-900 focus:ring-offset-1`}
+                className={`group flex cursor-pointer flex-col justify-between rounded-md border-2 border-slate-200 border-t-4 ${accent} bg-white p-4 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-blue-800 hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-900 focus:ring-offset-1`}
               >
                 <div className="space-y-3">
-                  {/* Combined Competency Code + Domain header block */}
                   <div className="flex items-start justify-between gap-2">
                     <div className="rounded border border-slate-200 bg-slate-50 px-2.5 py-1.5">
                       <p className="font-mono text-xs font-bold text-slate-900">
@@ -228,7 +288,7 @@ export function CompetencyExplorer({
           onClick={(e) => {
             if (e.target === e.currentTarget) {
               setSelected(null);
-              setActiveLecture(null);
+              setActiveVideo(null);
             }
           }}
         >
@@ -262,10 +322,10 @@ export function CompetencyExplorer({
                 type="button"
                 onClick={() => {
                   setSelected(null);
-                  setActiveLecture(null);
+                  setActiveVideo(null);
                 }}
                 aria-label="Close competency details"
-                className="rounded border border-slate-300 bg-white p-1.5 text-slate-700 hover:bg-slate-100"
+                className="cursor-pointer rounded border border-slate-300 bg-white p-1.5 text-slate-700 hover:bg-slate-100"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -309,7 +369,7 @@ export function CompetencyExplorer({
                 </div>
               </dl>
 
-              {/* Mapped Real Lectures & Resources Redirect */}
+              {/* Mapped Lectures & Resources */}
               <section className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-bold text-slate-900">
@@ -317,7 +377,8 @@ export function CompetencyExplorer({
                   </h3>
                   <Link
                     href={`/catalog?competency=${encodeURIComponent(selected.code)}&tab=materials`}
-                    className="inline-flex items-center gap-1.5 rounded bg-blue-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-950"
+                    onClick={(e) => e.stopPropagation()}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded bg-blue-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-950"
                   >
                     <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
                     Resources ({selected.studyMaterialCount})
@@ -330,104 +391,50 @@ export function CompetencyExplorer({
                   </p>
                 ) : (
                   <ul className="space-y-2">
-                    {selected.lectures.map((lec) => (
-                      <li
-                        key={lec.externalId}
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 bg-slate-50 p-3"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <p className="font-mono text-[10px] font-semibold text-slate-500">
-                            {lec.externalId} · {lec.provider}
-                          </p>
-                          <p className="mt-0.5 text-xs font-bold text-slate-900">
-                            {lec.titleEn}
-                          </p>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
+                    {selected.lectures.map((lec) => {
+                      const lecTitle = locale === "hi" ? lec.titleHi : lec.titleEn;
+                      return (
+                        <li
+                          key={lec.id}
+                          className="flex flex-wrap items-center gap-2 rounded-md border border-slate-200 bg-slate-50 p-2.5"
+                        >
                           <button
                             type="button"
-                            onClick={() => setActiveLecture(lec)}
-                            className="inline-flex items-center gap-1 rounded border border-blue-900 bg-white px-2.5 py-1.5 text-xs font-semibold text-blue-900 hover:bg-blue-50"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenLecture(selected.code, lec);
+                            }}
+                            className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded px-2 py-1.5 text-left transition-colors hover:bg-white focus:outline-none focus:ring-2 focus:ring-blue-900"
                           >
-                            <Play className="h-3 w-3" aria-hidden="true" />
-                            Watch Lecture
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-blue-900 text-white">
+                              <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-xs font-bold text-slate-900">
+                                {lecTitle}
+                              </span>
+                            </span>
                           </button>
-                          <a
-                            href={`https://www.youtube.com/watch?v=${lec.youtubeVideoId}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                          >
-                            Open on YouTube
-                            <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                          </a>
+
                           <Link
                             href={`/catalog?competency=${encodeURIComponent(selected.code)}&tab=materials`}
-                            className="inline-flex items-center gap-1 rounded bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
                           >
+                            <BookOpen className="h-3 w-3" aria-hidden="true" />
                             Resources
                           </Link>
-                        </div>
-                      </li>
-                    ))}
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
               </section>
 
-              {/* L1–L5 Rubrics */}
+              {/* Timeline */}
               <section className="space-y-2.5">
                 <h3 className="text-sm font-bold text-slate-900">
-                  L1–L5 Proficiency Rubrics
-                </h3>
-                <ol className="space-y-2">
-                  {(
-                    [
-                      ["L1", selected.rubrics.l1, 1],
-                      ["L2", selected.rubrics.l2, 2],
-                      ["L3", selected.rubrics.l3, 3],
-                      ["L4", selected.rubrics.l4, 4],
-                      ["L5", selected.rubrics.l5, 5],
-                    ] as const
-                  ).map(([label, text, levelNum]) => {
-                    const isEffective = selected.effectiveLevel === levelNum;
-                    const isTarget = selected.targetLevel === levelNum;
-                    return (
-                      <li
-                        key={label}
-                        className={`rounded border p-3 text-xs ${
-                          isEffective
-                            ? "border-emerald-300 bg-emerald-50"
-                            : isTarget
-                              ? "border-blue-300 bg-blue-50"
-                              : "border-slate-200 bg-white"
-                        }`}
-                      >
-                        <div className="mb-1 flex items-center gap-2">
-                          <span className="font-mono font-bold text-slate-900">
-                            {label}
-                          </span>
-                          {isEffective && (
-                            <span className="rounded bg-emerald-800 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                              Current Effective
-                            </span>
-                          )}
-                          {isTarget && (
-                            <span className="rounded bg-blue-900 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                              Role Target
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-slate-700">{text}</p>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </section>
-
-              {/* Evidence Ledger Timeline */}
-              <section className="space-y-2.5">
-                <h3 className="text-sm font-bold text-slate-900">
-                  Evidence Ledger Timeline ({selected.recentEvidence.length})
+                  {timelineHeading}
                 </h3>
                 {selected.recentEvidence.length === 0 ? (
                   <p className="rounded border border-dashed border-slate-300 bg-slate-50 px-3 py-4 text-xs text-slate-600">
@@ -470,42 +477,38 @@ export function CompetencyExplorer({
         </div>
       )}
 
-      {/* Inline YouTube Lecture Modal */}
-      {activeLecture && selected && (
+      {/* Top-Level YouTube Lecture Modal */}
+      {activeVideo && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={activeLecture.titleEn}
+          aria-label={activeVideo.title}
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
           onClick={(e) => {
             if (e.target === e.currentTarget) {
-              setActiveLecture(null);
+              setActiveVideo(null);
             }
           }}
         >
           <div className="w-full max-w-3xl space-y-3 rounded-lg bg-white p-4 shadow-2xl">
             <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="font-mono text-[11px] font-semibold text-blue-900">
-                  {selected.code} · {activeLecture.externalId}
-                </p>
+              <div className="min-w-0 flex-1">
                 <h3 className="text-base font-bold text-slate-900">
-                  {activeLecture.titleEn}
+                  {activeVideo.title}
                 </h3>
-                <p className="text-xs text-slate-600">{activeLecture.provider}</p>
               </div>
               <button
                 type="button"
-                onClick={() => setActiveLecture(null)}
-                className="rounded border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                onClick={() => setActiveVideo(null)}
+                className="cursor-pointer rounded border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-100"
               >
                 Close
               </button>
             </div>
             <div className="aspect-video w-full overflow-hidden rounded bg-slate-900">
               <iframe
-                src={`https://www.youtube-nocookie.com/embed/${activeLecture.youtubeVideoId}`}
-                title={activeLecture.titleEn}
+                src={`https://www.youtube-nocookie.com/embed/${activeVideo.videoId}?autoplay=1&rel=0`}
+                title={activeVideo.title}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
                 className="h-full w-full"
@@ -513,17 +516,18 @@ export function CompetencyExplorer({
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Link
-                href={`/catalog?competency=${encodeURIComponent(selected.code)}&tab=materials`}
-                className="inline-flex items-center gap-1.5 rounded bg-blue-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-950"
+                href={`/catalog?competency=${encodeURIComponent(activeVideo.competencyCode)}&tab=materials`}
+                onClick={(e) => e.stopPropagation()}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded bg-blue-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-950"
               >
                 <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                Resources in Library
+                Resources
               </Link>
               <a
-                href={`https://www.youtube.com/watch?v=${activeLecture.youtubeVideoId}`}
+                href={activeVideo.externalUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                className="inline-flex cursor-pointer items-center gap-1 rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
               >
                 Open on YouTube
                 <ExternalLink className="h-3 w-3" aria-hidden="true" />

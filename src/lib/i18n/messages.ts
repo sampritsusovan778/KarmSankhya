@@ -19,6 +19,7 @@ export interface Messages {
   navSync: string;
   headingSyncConsole: string;
   headingCompetencies: string;
+  timelineHeading: string;
   headingGaps: string;
   headingCatalog: string;
   headingIdp: string;
@@ -61,6 +62,7 @@ export const MESSAGES: Record<Locale, Messages> = {
     navSync: "iGOT Sync",
     headingSyncConsole: "iGOT Sync & Job Queue Console",
     headingCompetencies: "FRAC Matrix & Evidence Ledger",
+    timelineHeading: "Timeline",
     headingGaps: "Skill Gap Analysis & Baseline Diagnostics",
     headingCatalog: "Unified Learning Library (Courses, Lectures & Manuals)",
     headingIdp: "Individual Development Plan (IDP)",
@@ -101,6 +103,7 @@ export const MESSAGES: Record<Locale, Messages> = {
     navSync: "iGOT सिंक",
     headingSyncConsole: "iGOT सिंक एवं जॉब कतार कंसोल",
     headingCompetencies: "FRAC दक्षता मैट्रिक्स एवं साक्ष्य बही",
+    timelineHeading: "समयरेखा",
     headingGaps: "कौशल अंतराल विश्लेषण एवं आधारभूत निदान",
     headingCatalog: "एकीकृत शिक्षण पुस्तकालय (पाठ्यक्रम, व्याख्यान एवं मार्गदर्शिकाएँ)",
     headingIdp: "व्यक्तिगत विकास योजना (IDP)",

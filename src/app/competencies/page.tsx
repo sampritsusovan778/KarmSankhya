@@ -56,7 +56,6 @@ export default async function CompetenciesPage({
     descriptionEn: row.descriptionEn,
     descriptionHi: row.descriptionHi,
     validityMonths: row.validityMonths,
-    rubrics: row.rubrics,
     targetLevel: row.targetLevel,
     effectiveLevel: row.effective.effectiveLevel,
     confidence: row.effective.confidence,

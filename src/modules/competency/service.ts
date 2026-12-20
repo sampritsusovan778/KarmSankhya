@@ -45,10 +45,12 @@ export interface CompetencyMatrixRow {
     verifiedByEmail: string | null;
   }>;
   lectures: Array<{
-    externalId: string;
+    id: string;
     titleEn: string;
-    provider: string;
-    youtubeVideoId: string;
+    titleHi: string;
+    youtubeVideoId: string | null;
+    resourceUrl: string | null;
+    durationHours: number;
   }>;
   studyMaterialCount: number;
 }
@@ -124,17 +126,23 @@ export async function getUserCompetencyMatrix(
         where: {
           catalogItem: {
             isActive: true,
-            resourceType: { in: ["LECTURE_VIDEO", "STUDY_MATERIAL"] },
+            OR: [
+              { resourceType: { in: ["LECTURE_VIDEO", "STUDY_MATERIAL"] } },
+              { source: "YOUTUBE_LECTURE" },
+            ],
           },
         },
         include: {
           catalogItem: {
             select: {
-              externalId: true,
+              id: true,
               titleEn: true,
-              provider: true,
+              titleHi: true,
+              source: true,
               resourceType: true,
               youtubeVideoId: true,
+              resourceUrl: true,
+              durationHours: true,
             },
           },
         },
@@ -148,7 +156,14 @@ export async function getUserCompetencyMatrix(
 
   const lecturesByComp = new Map<
     string,
-    Array<{ externalId: string; titleEn: string; provider: string; youtubeVideoId: string }>
+    Array<{
+      id: string;
+      titleEn: string;
+      titleHi: string;
+      youtubeVideoId: string | null;
+      resourceUrl: string | null;
+      durationHours: number;
+    }>
   >();
   const studyCountByComp = new Map<string, number>();
 
@@ -158,13 +173,15 @@ export async function getUserCompetencyMatrix(
 
   for (const mapRow of catalogMappings) {
     const item = mapRow.catalogItem;
-    if (item.resourceType === "LECTURE_VIDEO" && item.youtubeVideoId) {
+    if (item.resourceType === "LECTURE_VIDEO" || item.source === "YOUTUBE_LECTURE") {
       const list = lecturesByComp.get(mapRow.competencyId) ?? [];
       list.push({
-        externalId: item.externalId,
+        id: item.id,
         titleEn: item.titleEn,
-        provider: item.provider,
+        titleHi: item.titleHi,
         youtubeVideoId: item.youtubeVideoId,
+        resourceUrl: item.resourceUrl,
+        durationHours: item.durationHours,
       });
       lecturesByComp.set(mapRow.competencyId, list);
     } else if (item.resourceType === "STUDY_MATERIAL") {
