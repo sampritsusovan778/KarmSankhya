@@ -58,7 +58,7 @@ export function BenchmarkDeleteButton({
       type="button"
       aria-label={`Delete benchmark ${label}`}
       onClick={() => setConfirming(true)}
-      className="cursor-pointer rounded border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-800 hover:bg-red-50"
+      className="cursor-pointer rounded-full border border-red-200 bg-white px-3 py-1 text-[11px] font-semibold text-[#B91C1C] hover:bg-red-50"
     >
       Delete
     </button>

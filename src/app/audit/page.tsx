@@ -71,8 +71,13 @@ export default async function AuditPage({
     <AppShell user={session} locale={locale} activePath="/audit">
       <div className="space-y-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">{m.navAudit}</h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#FF5A1F]">
+            Compliance · Append-Only Log
+          </p>
+          <h1 className="mt-1 font-serif text-3xl font-normal tracking-tight text-[#0F1115]">
+            {m.navAudit}
+          </h1>
+          <p className="mt-1 text-sm text-[#646B75]">
             Append-only immutable record of authentication, access-control, override, and
             governance events ({events.length} shown).
           </p>
@@ -91,9 +96,9 @@ export default async function AuditPage({
           divisions={divisions.map((d) => ({ id: d.id, code: d.code }))}
         />
 
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-            <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-600">
+        <div className="overflow-x-auto rounded-2xl border border-[#D7DCE2] bg-white">
+          <table className="min-w-full divide-y divide-[#E2E6EC] text-left text-xs">
+            <thead className="sticky top-0 bg-[#F7F8FA] font-mono text-[10px] font-semibold uppercase tracking-wider text-[#646B75]">
               <tr>
                 <th scope="col" className="px-4 py-3">Timestamp</th>
                 <th scope="col" className="px-4 py-3">Action</th>

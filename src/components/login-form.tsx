@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { ArrowRight } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
 
 const DEMO_ACCOUNTS = [
@@ -51,7 +52,7 @@ export function LoginForm({
     <div className="space-y-6">
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <div>
-          <label htmlFor="email" className="block text-sm font-medium text-slate-800">
+          <label htmlFor="email" className="block text-xs font-semibold text-[#2A2E35]">
             {messages.email}
           </label>
           <input
@@ -62,12 +63,12 @@ export function LoginForm({
             autoComplete="username"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs"
+            className="mt-1.5 block w-full rounded-lg border border-[#D7DCE2] bg-[#F7F8FA] px-3.5 py-2.5 text-sm text-[#0F1115] transition-colors focus:border-[#0F1115] focus:bg-white"
           />
         </div>
 
         <div>
-          <label htmlFor="password" className="block text-sm font-medium text-slate-800">
+          <label htmlFor="password" className="block text-xs font-semibold text-[#2A2E35]">
             {messages.password}
           </label>
           <input
@@ -78,12 +79,15 @@ export function LoginForm({
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs"
+            className="mt-1.5 block w-full rounded-lg border border-[#D7DCE2] bg-[#F7F8FA] px-3.5 py-2.5 text-sm text-[#0F1115] transition-colors focus:border-[#0F1115] focus:bg-white"
           />
         </div>
 
         {error && (
-          <div role="alert" className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">
+          <div
+            role="alert"
+            className="rounded-lg border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-[#B91C1C]"
+          >
             {error}
           </div>
         )}
@@ -91,38 +95,58 @@ export function LoginForm({
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded-md bg-blue-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-950 disabled:opacity-60"
+          className="sk-btn-hot w-full cursor-pointer px-5 py-2.5 text-sm"
         >
-          {loading ? "..." : messages.signIn}
+          <span>{loading ? "..." : messages.signIn}</span>
+          {!loading && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
         </button>
       </form>
 
       {showDemoAccounts && (
-        <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-            {messages.demoAccountsTitle}
-          </p>
-          <p className="mt-1 text-xs text-slate-600">
-            Password: <code className="rounded bg-white px-1 py-0.5 font-mono text-slate-900">Sankhya@2026</code>
-          </p>
-          <ul className="mt-2 space-y-1.5">
-            {DEMO_ACCOUNTS.map((acct) => (
-              <li key={acct.email}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmail(acct.email);
-                    setPassword("Sankhya@2026");
-                  }}
-                  className="flex w-full items-center justify-between rounded border border-slate-200 bg-white px-2.5 py-1.5 text-left text-xs hover:border-blue-700"
-                >
-                  <span className="font-medium text-slate-900">{acct.email}</span>
-                  <span className="rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-700">
-                    {acct.role} · {acct.scope}
-                  </span>
-                </button>
-              </li>
-            ))}
+        <div className="rounded-xl border border-[#D7DCE2] bg-[#F7F8FA] p-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[#646B75]">
+              {messages.demoAccountsTitle}
+            </p>
+            <code className="rounded border border-[#D7DCE2] bg-white px-1.5 py-0.5 font-mono text-[10px] text-[#0F1115]">
+              Sankhya@2026
+            </code>
+          </div>
+          <ul className="mt-2.5 space-y-1.5">
+            {DEMO_ACCOUNTS.map((acct) => {
+              const selected = email === acct.email;
+              return (
+                <li key={acct.email}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEmail(acct.email);
+                      setPassword("Sankhya@2026");
+                    }}
+                    className={`flex w-full cursor-pointer items-center justify-between rounded-lg border px-3 py-1.5 text-left text-xs transition-colors ${
+                      selected
+                        ? "border-[#FF5A1F] bg-[#FFE1D3]/45 text-[#0F1115]"
+                        : "border-[#D7DCE2] bg-white text-[#2A2E35] hover:border-[#0F1115]"
+                    }`}
+                  >
+                    <span className="truncate font-mono text-[11px] font-medium">
+                      {acct.email}
+                    </span>
+                    <span
+                      className={`ml-2 shrink-0 rounded-full px-2 py-0.5 font-mono text-[9px] font-semibold ${
+                        acct.role === "ADMIN"
+                          ? "bg-[#FFE1D3] text-[#B8380B]"
+                          : acct.role === "TRAINER"
+                            ? "bg-[#0F1115] text-white"
+                            : "bg-[#EEF0F2] text-[#2A2E35]"
+                      }`}
+                    >
+                      {acct.role} · {acct.scope}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}

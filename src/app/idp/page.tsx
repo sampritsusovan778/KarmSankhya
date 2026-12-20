@@ -29,19 +29,21 @@ export default async function IdpPage({
     : session.id;
 
   const plan = await getActiveIdpPlan(session, targetUserId);
-
   const subject = officials.find((o) => o.id === targetUserId);
   const isSelf = targetUserId === session.id;
 
   return (
     <AppShell user={session} locale={locale} activePath="/idp">
       <div className="space-y-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#FF5A1F]">
+              Constraint-Aware Pathway · Prerequisite DAG
+            </p>
+            <h1 className="mt-1 font-serif text-3xl font-normal tracking-tight text-[#0F1115]">
               {m.headingIdp}
             </h1>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-[#646B75]">
               {subject && !isSelf
                 ? `Inspecting IDP for ${subject.fullName} (${subject.division.code} · ${subject.cadre}). `
                 : ""}
@@ -51,25 +53,25 @@ export default async function IdpPage({
           </div>
           <Link
             href="/catalog"
-            className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+            className="inline-flex items-center rounded-full border border-[#0F1115] bg-white px-4 py-2 text-xs font-semibold text-[#0F1115] hover:bg-[#F7F8FA]"
           >
             {m.navCatalog}
           </Link>
         </div>
 
         {isStaff && officials.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-3">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#D7DCE2] bg-white p-3">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#646B75]">
               Inspect Official:
             </span>
             {officials.map((o) => (
               <Link
                 key={o.id}
                 href={`/idp?userId=${encodeURIComponent(o.id)}`}
-                className={`rounded px-2.5 py-1 text-xs font-medium ${
+                className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                   o.id === targetUserId
-                    ? "bg-blue-900 text-white"
-                    : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                    ? "bg-[#0F1115] text-white"
+                    : "border border-[#D7DCE2] bg-[#F7F8FA] text-[#2A2E35] hover:border-[#0F1115]"
                 }`}
               >
                 {o.fullName} ({o.division.code})

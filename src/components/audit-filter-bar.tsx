@@ -82,7 +82,7 @@ export function AuditFilterBar({
   return (
     <form
       onSubmit={onSubmit}
-      className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4"
+      className="grid grid-cols-1 gap-3 rounded-2xl border border-[#D7DCE2] bg-white p-5 sm:grid-cols-2 lg:grid-cols-4"
     >
       <div>
         <label htmlFor="audit-action" className="block text-[11px] font-semibold text-slate-600">
@@ -197,19 +197,19 @@ export function AuditFilterBar({
         <button
           type="button"
           onClick={onReset}
-          className="cursor-pointer rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+          className="cursor-pointer rounded-full border border-[#D7DCE2] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#2A2E35] hover:border-[#0F1115]"
         >
           Reset
         </button>
         <button
           type="submit"
-          className="cursor-pointer rounded bg-blue-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-950"
+          className="sk-btn-dark cursor-pointer px-4 py-1.5 text-xs"
         >
           Filter
         </button>
         <a
           href={csvUrl}
-          className="inline-flex cursor-pointer items-center gap-1 rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+          className="sk-btn-hot cursor-pointer px-3.5 py-1.5 text-xs"
         >
           <Download className="h-3.5 w-3.5" aria-hidden="true" />
           Export Filtered CSV

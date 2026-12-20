@@ -24,11 +24,11 @@ interface AttemptSummaryRow {
 }
 
 const BADGE_STYLES: Record<string, string> = {
-  CLEAN: "border-emerald-200 bg-emerald-50 text-emerald-900",
-  FLAGGED: "border-amber-200 bg-amber-50 text-amber-900",
-  AUTO_SUBMITTED: "border-red-200 bg-red-50 text-red-800",
-  REVIEWED_APPROVED: "border-emerald-300 bg-emerald-100 text-emerald-950",
-  INVALIDATED: "border-slate-300 bg-slate-200 text-slate-900",
+  CLEAN: "border-emerald-200 bg-emerald-50 text-[#047857]",
+  FLAGGED: "border-[#FF5A1F]/40 bg-[#FFE1D3] text-[#B8380B]",
+  AUTO_SUBMITTED: "border-red-200 bg-red-50 text-[#B91C1C]",
+  REVIEWED_APPROVED: "border-emerald-300 bg-emerald-100 text-[#047857]",
+  INVALIDATED: "border-[#D7DCE2] bg-[#EEF0F2] text-[#0F1115]",
 };
 
 export function IntegrityAttemptsTable({
@@ -109,9 +109,9 @@ export function IntegrityAttemptsTable({
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-        <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-          <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-600">
+      <div className="overflow-x-auto rounded-2xl border border-[#D7DCE2] bg-white">
+        <table className="min-w-full divide-y divide-[#E2E6EC] text-left text-xs">
+          <thead className="sticky top-0 bg-[#F7F8FA] font-mono text-[10px] font-semibold uppercase tracking-wider text-[#646B75]">
             <tr>
               <th scope="col" className="px-4 py-3">Official</th>
               <th scope="col" className="px-4 py-3">Assessment</th>
@@ -167,7 +167,7 @@ export function IntegrityAttemptsTable({
                         setReviewNote("");
                         setNotice(null);
                       }}
-                      className="cursor-pointer rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-800 hover:bg-slate-100"
+                      className="cursor-pointer rounded-full border border-[#D7DCE2] bg-white px-3 py-1 text-[11px] font-semibold text-[#0F1115] hover:border-[#0F1115]"
                     >
                       View Logs ({a.violationLogs.length})
                     </button>

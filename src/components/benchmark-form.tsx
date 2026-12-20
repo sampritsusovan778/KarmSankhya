@@ -51,7 +51,7 @@ export function BenchmarkForm({ competencies }: { competencies: CompetencyOption
   }
 
   return (
-    <form onSubmit={onSubmit} className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-white p-4 md:grid-cols-6">
+    <form onSubmit={onSubmit} className="grid grid-cols-1 gap-3.5 rounded-2xl border border-[#D7DCE2] bg-white p-5 md:grid-cols-6">
       <div className="md:col-span-2">
         <label htmlFor="bm-desig" className="block text-xs font-semibold text-slate-700">Designation</label>
         <input
@@ -134,7 +134,7 @@ export function BenchmarkForm({ competencies }: { competencies: CompetencyOption
         <button
           type="submit"
           disabled={busy}
-          className="w-full rounded bg-blue-900 px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-950 disabled:opacity-60"
+          className="sk-btn-hot w-full cursor-pointer px-3 py-2 text-xs"
         >
           Save
         </button>

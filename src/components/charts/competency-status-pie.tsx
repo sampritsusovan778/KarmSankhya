@@ -8,6 +8,7 @@ import {
   ResponsiveContainer,
   Tooltip,
 } from "recharts";
+import { SK_CHART_THEME } from "./chart-labels";
 
 interface CompetencyStatusPieProps {
   activeVerifiedCount: number;
@@ -38,9 +39,9 @@ function StatusTooltip({
   if (!slice) return null;
 
   return (
-    <div className="rounded-md border border-slate-300 bg-white px-3 py-2 text-xs shadow-sm">
-      <p className="font-semibold text-slate-900">{slice.name}</p>
-      <p className="mt-0.5 font-mono font-bold tabular-nums text-slate-800">
+    <div className="rounded-lg border border-white/10 bg-[#0F1115] px-3 py-2 text-xs text-white shadow-xl">
+      <p className="font-semibold">{slice.name}</p>
+      <p className="mt-0.5 font-mono font-bold tabular-nums text-[#FF5A1F]">
         {slice.value} {slice.value === 1 ? "skill" : "skills"}
       </p>
     </div>
@@ -58,27 +59,27 @@ export function CompetencyStatusPie({
       key: "active",
       name: "Active Verified Skills",
       value: activeVerifiedCount,
-      color: "#047857",
-      textClass: "text-emerald-800",
-      bgClass: "bg-emerald-50",
+      color: SK_CHART_THEME.emerald,
+      textClass: "text-[#047857]",
+      bgClass: "bg-emerald-50/70",
       borderClass: "border-emerald-200",
     },
     {
       key: "lowConfidence",
       name: "Low-Confidence Targets",
       value: lowConfidenceCount,
-      color: "#d97706",
-      textClass: "text-amber-800",
-      bgClass: "bg-amber-50",
+      color: SK_CHART_THEME.amber,
+      textClass: "text-[#B45309]",
+      bgClass: "bg-amber-50/70",
       borderClass: "border-amber-200",
     },
     {
       key: "expired",
       name: "Expired Evidence Entries",
       value: expiredCount,
-      color: "#b91c1c",
-      textClass: "text-red-800",
-      bgClass: "bg-red-50",
+      color: SK_CHART_THEME.crimson,
+      textClass: "text-[#B91C1C]",
+      bgClass: "bg-red-50/70",
       borderClass: "border-red-200",
     },
   ];
@@ -89,20 +90,20 @@ export function CompetencyStatusPie({
   return (
     <section
       aria-label="Competency verification status summary"
-      className="rounded-lg border border-slate-200 bg-white p-5"
+      className="rounded-2xl border border-[#D7DCE2] bg-white p-6"
     >
       <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-12">
         <div className="md:col-span-5">
-          <h2 className="text-sm font-bold text-slate-900">
+          <h2 className="font-serif text-xl font-normal text-[#0F1115]">
             Competency Status Distribution
           </h2>
-          <p className="mt-0.5 text-xs text-slate-600">
+          <p className="mt-0.5 font-mono text-[11px] text-[#646B75]">
             Snapshot across {totalCompetencies} active FRAC{" "}
             {totalCompetencies === 1 ? "competency" : "competencies"} in the ledger.
           </p>
 
           {totalStatusCount === 0 ? (
-            <div className="mt-4 flex h-[210px] items-center justify-center rounded-md border border-dashed border-slate-300 bg-slate-50 px-4 text-center text-xs text-slate-600">
+            <div className="mt-4 flex h-[210px] items-center justify-center rounded-xl border border-dashed border-[#D7DCE2] bg-[#F7F8FA] px-4 text-center text-xs text-[#646B75]">
               No verified, low-confidence, or expired competency entries recorded yet.
             </div>
           ) : (
@@ -125,7 +126,7 @@ export function CompetencyStatusPie({
                     ))}
                   </Pie>
                   <Tooltip content={<StatusTooltip />} />
-                  <Legend wrapperStyle={{ fontSize: "11px", color: "#334155" }} />
+                  <Legend wrapperStyle={{ fontSize: "11px", color: "#2A2E35" }} />
                 </PieChart>
               </ResponsiveContainer>
             </div>
@@ -141,9 +142,9 @@ export function CompetencyStatusPie({
             return (
               <div
                 key={slice.key}
-                className={`rounded-md border p-4 ${slice.bgClass} ${slice.borderClass}`}
+                className={`rounded-xl border p-4 ${slice.bgClass} ${slice.borderClass}`}
               >
-                <dt className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-700">
+                <dt className="flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#2A2E35]">
                   <span
                     className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm"
                     style={{ backgroundColor: slice.color }}
@@ -156,7 +157,7 @@ export function CompetencyStatusPie({
                     ? `${slice.value} / ${totalCompetencies}`
                     : slice.value}
                 </dd>
-                <p className="mt-1 font-mono text-[11px] tabular-nums text-slate-600">
+                <p className="mt-1 font-mono text-[10px] tabular-nums text-[#646B75]">
                   {pct}% of status signals
                 </p>
               </div>

@@ -2,7 +2,21 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Menu, X } from "lucide-react";
+import {
+  BookOpen,
+  Compass,
+  FileCheck2,
+  Layers,
+  LayoutDashboard,
+  Menu,
+  RefreshCw,
+  ScrollText,
+  ShieldCheck,
+  SlidersHorizontal,
+  Users,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 
 export interface NavDrawerItem {
   href: string;
@@ -22,6 +36,20 @@ interface NavDrawerProps {
   appName: string;
   activePath: string;
 }
+
+const ROUTE_ICONS: Record<string, LucideIcon> = {
+  "/dashboard": LayoutDashboard,
+  "/competencies": Layers,
+  "/competencies/benchmarks": SlidersHorizontal,
+  "/competencies/import": SlidersHorizontal,
+  "/catalog": BookOpen,
+  "/catalog/sync": RefreshCw,
+  "/idp": Compass,
+  "/assessments": FileCheck2,
+  "/assessments/review": ShieldCheck,
+  "/admin/users": Users,
+  "/audit": ScrollText,
+};
 
 export function NavDrawer({
   primaryItems = [],
@@ -62,12 +90,12 @@ export function NavDrawer({
         aria-expanded={open}
         aria-controls="primary-nav-drawer"
         aria-label={open ? "Close navigation menu" : "Open navigation menu"}
-        className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-md border border-slate-300 bg-white text-slate-800 transition-colors hover:bg-slate-100"
+        className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-[#D7DCE2] bg-white text-[#0F1115] transition-colors hover:border-[#0F1115] hover:bg-[#F7F8FA]"
       >
         {open ? (
-          <X className="h-5 w-5" aria-hidden="true" />
+          <X className="h-4.5 w-4.5" aria-hidden="true" />
         ) : (
-          <Menu className="h-5 w-5" aria-hidden="true" />
+          <Menu className="h-4.5 w-4.5" aria-hidden="true" />
         )}
       </button>
 
@@ -82,32 +110,40 @@ export function NavDrawer({
             type="button"
             aria-label="Close navigation backdrop"
             onClick={() => setOpen(false)}
-            className="fixed inset-0 bg-slate-950/45"
+            className="fixed inset-0 cursor-pointer bg-[#0F1115]/45 backdrop-blur-[1px]"
           />
 
           <nav
             id="primary-nav-drawer"
             aria-label="Primary navigation"
-            className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-slate-200 bg-white shadow-xl"
+            className="sk-drawer-enter relative z-10 flex h-full w-76 max-w-[86vw] flex-col border-r border-[#D7DCE2] bg-white shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3.5">
+            <div
+              className="h-0.5 w-full bg-gradient-to-r from-[#FF5A1F] via-white to-[#047857]"
+              aria-hidden="true"
+            />
+            <div className="flex items-center justify-between border-b border-[#D7DCE2] px-4 py-3.5">
               <div className="flex items-center gap-2.5">
                 <span
-                  className="flex h-8 w-8 items-center justify-center rounded-md bg-blue-900 text-xs font-bold text-white"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0F1115] font-mono text-xs font-semibold text-white"
                   aria-hidden="true"
                 >
                   SK
                 </span>
                 <div>
-                  <p className="text-sm font-bold text-slate-900">{appName}</p>
-                  <p className="text-[11px] text-slate-500">MoSPI · DIID · NSSTA</p>
+                  <p className="text-sm font-semibold tracking-tight text-[#0F1115]">
+                    {appName}
+                  </p>
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-[#646B75]">
+                    MoSPI · DIID · NSSTA
+                  </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Close navigation menu"
-                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-slate-200 text-slate-700 hover:bg-slate-100"
+                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[#D7DCE2] text-[#2A2E35] hover:border-[#0F1115] hover:bg-[#F7F8FA]"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -117,29 +153,44 @@ export function NavDrawer({
               {resolvedSections.map((section, idx) => (
                 <div
                   key={section.label ?? `section-${idx}`}
-                  className={idx > 0 ? "mt-5 border-t border-slate-200 pt-4" : ""}
+                  className={idx > 0 ? "mt-5 border-t border-[#E2E6EC] pt-4" : ""}
                 >
                   {section.label && (
-                    <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    <p className="mb-2 px-3 font-mono text-[10px] font-semibold uppercase tracking-widest text-[#646B75]">
                       {section.label}
                     </p>
                   )}
                   <ul className="space-y-1">
                     {section.items.map((item) => {
                       const active = activePath === item.href;
+                      const Icon = ROUTE_ICONS[item.href] ?? LayoutDashboard;
                       return (
                         <li key={item.href}>
                           <Link
                             href={item.href}
                             onClick={() => setOpen(false)}
                             aria-current={active ? "page" : undefined}
-                            className={`flex items-center rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+                            className={`flex items-center justify-between gap-2.5 rounded-full px-3.5 py-2 text-sm font-medium transition-colors ${
                               active
-                                ? "bg-blue-900 text-white"
-                                : "text-slate-800 hover:bg-slate-100"
+                                ? "bg-[#0F1115] text-white"
+                                : "text-[#2A2E35] hover:bg-[#EEF0F2] hover:text-[#0F1115]"
                             }`}
                           >
-                            {item.label}
+                            <span className="flex items-center gap-2.5 truncate">
+                              <Icon
+                                className={`h-4 w-4 shrink-0 ${
+                                  active ? "text-[#FF5A1F]" : "text-[#646B75]"
+                                }`}
+                                aria-hidden="true"
+                              />
+                              <span className="truncate">{item.label}</span>
+                            </span>
+                            {active && (
+                              <span
+                                className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#FF5A1F]"
+                                aria-hidden="true"
+                              />
+                            )}
                           </Link>
                         </li>
                       );
@@ -147,6 +198,10 @@ export function NavDrawer({
                   </ul>
                 </div>
               ))}
+            </div>
+
+            <div className="border-t border-[#E2E6EC] bg-[#F7F8FA] px-4 py-3 font-mono text-[10px] uppercase tracking-wider text-[#646B75]">
+              WCAG 2.1 AA · EN / हिन्दी
             </div>
           </nav>
         </div>

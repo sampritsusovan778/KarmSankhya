@@ -38,20 +38,20 @@ export function GapDiagnosticsTable({
   });
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+    <div className="overflow-hidden rounded-2xl border border-[#D7DCE2] bg-white">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E6EC] px-5 py-3.5">
         <div>
-          <h3 className="text-sm font-bold text-slate-900">
+          <h3 className="font-serif text-lg font-normal text-[#0F1115]">
             Benchmark Gap &amp; Diagnostic Register
           </h3>
-          <p className="text-xs text-slate-600 tabular-nums">
+          <p className="font-mono text-[11px] tabular-nums text-[#646B75]">
             Showing {filtered.length} of {items.length} benchmark
             {items.length === 1 ? "" : "s"}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter by priority">
-          <span className="mr-1 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+          <span className="mr-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#646B75]">
             Priority:
           </span>
           {PRIORITY_FILTERS.map((priority) => (
@@ -60,10 +60,10 @@ export function GapDiagnosticsTable({
               type="button"
               aria-pressed={priorityFilter === priority}
               onClick={() => setPriorityFilter(priority)}
-              className={`rounded px-2 py-1 text-[11px] font-semibold transition-colors ${
+              className={`cursor-pointer rounded-full px-2.5 py-1 font-mono text-[10px] font-semibold transition-colors ${
                 priorityFilter === priority
-                  ? "bg-slate-900 text-white"
-                  : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-200"
+                  ? "bg-[#0F1115] text-white"
+                  : "border border-[#D7DCE2] bg-[#F7F8FA] text-[#2A2E35] hover:border-[#0F1115]"
               }`}
             >
               {priority === "ALL" ? "All" : priority}
@@ -73,31 +73,31 @@ export function GapDiagnosticsTable({
       </div>
 
       <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-          <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+        <table className="min-w-full divide-y divide-[#E2E6EC] text-left text-sm">
+          <thead className="bg-[#F7F8FA] font-mono text-[10px] font-semibold uppercase tracking-wider text-[#646B75]">
             <tr>
-              <th scope="col" className="px-4 py-2.5">Priority</th>
-              <th scope="col" className="px-4 py-2.5">Competency</th>
-              <th scope="col" className="px-4 py-2.5 text-right">Target</th>
-              <th scope="col" className="px-4 py-2.5 text-right">Gap</th>
-              <th scope="col" className="px-4 py-2.5">Action / Diagnostic</th>
+              <th scope="col" className="px-5 py-3">Priority</th>
+              <th scope="col" className="px-5 py-3">Competency</th>
+              <th scope="col" className="px-5 py-3 text-right">Target</th>
+              <th scope="col" className="px-5 py-3 text-right">Gap</th>
+              <th scope="col" className="px-5 py-3">Action / Diagnostic</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-[#EEF0F2]">
             {items.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-xs text-slate-600">
+                <td colSpan={5} className="px-5 py-10 text-center text-xs text-[#646B75]">
                   No role benchmarks configured for {subjectDesignation} ({subjectCadre}).
                 </td>
               </tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-xs text-slate-600">
+                <td colSpan={5} className="px-5 py-10 text-center text-xs text-[#646B75]">
                   No benchmarks match the selected filters.{" "}
                   <button
                     type="button"
                     onClick={() => setPriorityFilter("ALL")}
-                    className="font-semibold text-blue-900 underline"
+                    className="cursor-pointer font-semibold text-[#FF5A1F] underline"
                   >
                     Clear filters
                   </button>
@@ -105,49 +105,49 @@ export function GapDiagnosticsTable({
               </tr>
             ) : (
               filtered.map((item) => (
-                <tr key={item.benchmarkId} className="hover:bg-slate-50">
-                  <td className="whitespace-nowrap px-4 py-2.5">
+                <tr key={item.benchmarkId} className="transition-colors hover:bg-[#F7F8FA]">
+                  <td className="whitespace-nowrap px-5 py-3">
                     <span
-                      className={`inline-flex rounded border px-2 py-0.5 text-[11px] font-semibold ${PRIORITY_BADGE_STYLES[item.priority]}`}
+                      className={`inline-flex rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold ${PRIORITY_BADGE_STYLES[item.priority]}`}
                     >
                       {item.priority}
                     </span>
                   </td>
-                  <td className="px-4 py-2.5">
-                    <p className="text-xs font-semibold text-slate-900">
-                      <span className="mr-1.5 font-mono text-slate-600">
+                  <td className="px-5 py-3">
+                    <p className="text-xs font-semibold text-[#0F1115]">
+                      <span className="mr-1.5 font-mono text-[#646B75]">
                         {item.competencyCode}
                       </span>
                       {locale === "hi" ? item.competencyNameHi : item.competencyNameEn}
                     </p>
                     {item.diagnosticReason && (
-                      <p className="mt-0.5 text-[11px] text-amber-900">{item.diagnosticReason}</p>
+                      <p className="mt-0.5 text-[11px] text-[#B45309]">{item.diagnosticReason}</p>
                     )}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-2.5 text-right font-mono text-xs font-semibold tabular-nums text-slate-900">
+                  <td className="whitespace-nowrap px-5 py-3 text-right font-mono text-xs font-semibold tabular-nums text-[#0F1115]">
                     L{item.targetLevel}
                   </td>
                   <td
-                    className={`whitespace-nowrap px-4 py-2.5 text-right font-mono text-xs font-bold tabular-nums ${
-                      item.gapLevels > 0 ? "text-red-800" : "text-emerald-800"
+                    className={`whitespace-nowrap px-5 py-3 text-right font-mono text-xs font-bold tabular-nums ${
+                      item.gapLevels > 0 ? "text-[#B91C1C]" : "text-[#047857]"
                     }`}
                   >
                     {item.gapLevels > 0 ? `-${item.gapLevels}` : "0"}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-2.5">
+                  <td className="whitespace-nowrap px-5 py-3">
                     {canTakeDiagnostic ? (
                       <Link
                         href={`/diagnostics/${encodeURIComponent(item.competencyCode)}`}
-                        className={`inline-flex rounded px-2.5 py-1 text-xs font-semibold ${
+                        className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
                           item.needsDiagnostic
-                            ? "bg-blue-900 text-white hover:bg-blue-950"
-                            : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                            ? "bg-[#FF5A1F] text-white hover:bg-[#E54B12]"
+                            : "border border-[#D7DCE2] bg-white text-[#0F1115] hover:border-[#0F1115]"
                         }`}
                       >
                         {item.needsDiagnostic ? "Take Diagnostic" : "Re-verify"}
                       </Link>
                     ) : (
-                      <span className="text-xs text-slate-600">
+                      <span className="font-mono text-[11px] text-[#646B75]">
                         {item.needsDiagnostic ? "Recommended" : "Verified"}
                       </span>
                     )}

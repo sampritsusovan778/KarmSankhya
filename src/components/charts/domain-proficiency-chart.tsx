@@ -11,7 +11,11 @@ import {
   YAxis,
 } from "recharts";
 import type { DomainGapProfileRow } from "@/modules/analytics/domain";
-import { formatDomainFull, formatDomainShort } from "./chart-labels";
+import {
+  SK_CHART_THEME,
+  formatDomainFull,
+  formatDomainShort,
+} from "./chart-labels";
 
 interface DomainProficiencyChartProps {
   data: DomainGapProfileRow[];
@@ -43,35 +47,31 @@ function CustomTooltip({
   const delta = Number((datum.avgEffectiveLevel - datum.avgTargetLevel).toFixed(2));
 
   return (
-    <div className="rounded-md border border-slate-300 bg-white px-3 py-2.5 text-xs shadow-sm">
-      <p className="font-semibold text-slate-900">{datum.fullLabel}</p>
-      <dl className="mt-1.5 space-y-1 font-mono tabular-nums text-slate-700">
+    <div className="rounded-lg border border-white/10 bg-[#0F1115] px-3.5 py-2.5 text-xs text-white shadow-xl">
+      <p className="font-semibold text-white">{datum.fullLabel}</p>
+      <dl className="mt-1.5 space-y-1 font-mono tabular-nums text-slate-300">
         <div className="flex justify-between gap-4">
-          <dt className="text-slate-600">Effective Avg</dt>
-          <dd className="font-bold text-blue-900">L{datum.avgEffectiveLevel.toFixed(2)}</dd>
+          <dt>Effective Avg</dt>
+          <dd className="font-bold text-[#FF5A1F]">L{datum.avgEffectiveLevel.toFixed(2)}</dd>
         </div>
         <div className="flex justify-between gap-4">
-          <dt className="text-slate-600">Target Avg</dt>
-          <dd className="font-semibold text-slate-900">L{datum.avgTargetLevel.toFixed(2)}</dd>
+          <dt>Target Avg</dt>
+          <dd className="font-semibold text-white">L{datum.avgTargetLevel.toFixed(2)}</dd>
         </div>
         <div className="flex justify-between gap-4">
-          <dt className="text-slate-600">Delta</dt>
-          <dd
-            className={`font-bold ${
-              delta >= 0 ? "text-emerald-800" : "text-red-800"
-            }`}
-          >
+          <dt>Delta</dt>
+          <dd className={`font-bold ${delta >= 0 ? "text-emerald-400" : "text-red-400"}`}>
             {delta > 0 ? "+" : ""}
             {delta.toFixed(2)}L
           </dd>
         </div>
-        <div className="flex justify-between gap-4 border-t border-slate-100 pt-1">
-          <dt className="text-slate-600">Avg Confidence</dt>
-          <dd className="font-semibold text-slate-900">{datum.avgConfidencePct}%</dd>
+        <div className="flex justify-between gap-4 border-t border-white/10 pt-1">
+          <dt>Avg Confidence</dt>
+          <dd className="font-semibold text-white">{datum.avgConfidencePct}%</dd>
         </div>
         <div className="flex justify-between gap-4">
-          <dt className="text-slate-600">Benchmarks</dt>
-          <dd className="text-slate-800">
+          <dt>Benchmarks</dt>
+          <dd>
             {datum.metCount} met · {datum.gapCount} gap ({datum.benchmarkCount})
           </dd>
         </div>
@@ -85,11 +85,11 @@ export function DomainProficiencyChart({ data }: DomainProficiencyChartProps) {
 
   if (totalBenchmarks === 0) {
     return (
-      <div className="rounded-lg border border-slate-200 bg-white p-5">
-        <h3 className="text-sm font-bold text-slate-900">
+      <div className="rounded-2xl border border-[#D7DCE2] bg-white p-5">
+        <h3 className="font-serif text-lg font-normal text-[#0F1115]">
           Efficiency vs Execution
         </h3>
-        <div className="mt-4 flex h-56 items-center justify-center rounded-md border border-dashed border-slate-300 bg-slate-50 px-4 text-center text-xs text-slate-600">
+        <div className="mt-4 flex h-56 items-center justify-center rounded-xl border border-dashed border-[#D7DCE2] bg-[#F7F8FA] px-4 text-center text-xs text-[#646B75]">
           No role benchmarks configured for this profile yet.
         </div>
       </div>
@@ -109,14 +109,14 @@ export function DomainProficiencyChart({ data }: DomainProficiencyChartProps) {
   }));
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-5">
+    <div className="rounded-2xl border border-[#D7DCE2] bg-white p-5">
       <div>
-        <h3 className="text-sm font-bold text-slate-900">
+        <h3 className="font-serif text-lg font-normal text-[#0F1115]">
           Efficiency vs Execution
         </h3>
-        <p className="mt-0.5 text-xs text-slate-600">
-          Average verified proficiency against benchmark target across {totalBenchmarks} role
-          benchmark{totalBenchmarks === 1 ? "" : "s"}.
+        <p className="mt-0.5 font-mono text-[11px] text-[#646B75]">
+          Average verified proficiency vs target across {totalBenchmarks} benchmark
+          {totalBenchmarks === 1 ? "" : "s"}.
         </p>
       </div>
 
@@ -127,37 +127,58 @@ export function DomainProficiencyChart({ data }: DomainProficiencyChartProps) {
             margin={{ top: 8, right: 16, left: 0, bottom: 4 }}
             barGap={6}
           >
-            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+            <CartesianGrid
+              strokeDasharray="3 3"
+              stroke={SK_CHART_THEME.grid}
+              vertical={false}
+            />
             <XAxis
               dataKey="shortLabel"
-              tick={{ fill: "#334155", fontSize: 12 }}
-              axisLine={{ stroke: "#cbd5e1" }}
+              tick={{
+                fill: SK_CHART_THEME.axisTick,
+                fontSize: 11,
+                fontFamily: "var(--font-ibm-mono), monospace",
+              }}
+              axisLine={{ stroke: SK_CHART_THEME.border }}
               tickLine={false}
             />
             <YAxis
               domain={[0, 5]}
               ticks={[0, 1, 2, 3, 4, 5]}
               tickFormatter={(v: number) => `L${v}`}
-              tick={{ fill: "#334155", fontSize: 12 }}
-              axisLine={{ stroke: "#cbd5e1" }}
+              tick={{
+                fill: SK_CHART_THEME.axisTick,
+                fontSize: 11,
+                fontFamily: "var(--font-ibm-mono), monospace",
+              }}
+              axisLine={{ stroke: SK_CHART_THEME.border }}
               tickLine={false}
               width={38}
             />
-            <Tooltip content={<CustomTooltip />} cursor={{ fill: "#f1f5f9" }} />
-            <Legend wrapperStyle={{ fontSize: "12px", color: "#334155" }} />
+            <Tooltip
+              content={<CustomTooltip />}
+              cursor={{ fill: SK_CHART_THEME.cursor }}
+            />
+            <Legend
+              wrapperStyle={{
+                fontSize: "11px",
+                color: SK_CHART_THEME.ink,
+                fontFamily: "var(--font-ibm-mono), monospace",
+              }}
+            />
             <Bar
               dataKey="avgEffectiveLevel"
               name="Current Effective"
-              fill="#1e3a8a"
-              radius={[3, 3, 0, 0]}
+              fill={SK_CHART_THEME.saffron}
+              radius={[4, 4, 0, 0]}
               maxBarSize={36}
               isAnimationActive={false}
             />
             <Bar
               dataKey="avgTargetLevel"
               name="Benchmark Target"
-              fill="#64748b"
-              radius={[3, 3, 0, 0]}
+              fill={SK_CHART_THEME.ink}
+              radius={[4, 4, 0, 0]}
               maxBarSize={36}
               isAnimationActive={false}
             />

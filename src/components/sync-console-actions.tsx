@@ -55,7 +55,7 @@ export function SyncConsoleActions() {
           type="button"
           disabled={busy !== null}
           onClick={enqueueReconcile}
-          className="rounded bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-950 disabled:opacity-60"
+          className="sk-btn-hot cursor-pointer px-4 py-2 text-xs"
         >
           {busy === "sync" ? "Enqueueing..." : "Enqueue iGOT Reconciliation"}
         </button>
@@ -63,7 +63,7 @@ export function SyncConsoleActions() {
           type="button"
           disabled={busy !== null}
           onClick={runPendingJobs}
-          className="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100 disabled:opacity-60"
+          className="cursor-pointer rounded-full border border-[#0F1115] bg-white px-4 py-2 text-xs font-semibold text-[#0F1115] hover:bg-[#F7F8FA] disabled:opacity-60"
         >
           {busy === "jobs" ? "Running..." : "Run Pending Jobs"}
         </button>

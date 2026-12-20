@@ -38,10 +38,13 @@ export default async function BenchmarksPage() {
     <AppShell user={session} locale={locale} activePath="/competencies/benchmarks">
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#FF5A1F]">
+            FRAC Governance · Role Targets
+          </p>
+          <h1 className="mt-1 font-serif text-3xl font-normal tracking-tight text-[#0F1115]">
             Role &amp; Cadre Benchmarks
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-[#646B75]">
             Configure target proficiency levels for current roles, career progression, and
             divisional mandates.
           </p>
@@ -49,24 +52,24 @@ export default async function BenchmarksPage() {
 
         <nav
           aria-label="Competency governance tabs"
-          className="flex flex-wrap gap-1 border-b border-slate-200"
+          className="flex flex-wrap gap-1 border-b border-[#D7DCE2]"
         >
           <Link
             href="/competencies"
-            className="border-b-2 border-transparent px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-900"
+            className="border-b-2 border-transparent px-4 py-2 text-xs font-medium text-[#646B75] hover:text-[#0F1115]"
           >
             Competency Matrix
           </Link>
           <Link
             href="/competencies/benchmarks"
             aria-current="page"
-            className="border-b-2 border-blue-900 px-4 py-2 text-sm font-semibold text-blue-900"
+            className="border-b-2 border-[#FF5A1F] px-4 py-2 text-xs font-semibold text-[#0F1115]"
           >
             Role Benchmarks
           </Link>
           <Link
             href="/competencies/import"
-            className="border-b-2 border-transparent px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-900"
+            className="border-b-2 border-transparent px-4 py-2 text-xs font-medium text-[#646B75] hover:text-[#0F1115]"
           >
             HRMS Import
           </Link>
@@ -80,9 +83,9 @@ export default async function BenchmarksPage() {
           }))}
         />
 
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-          <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-            <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-600">
+        <div className="overflow-x-auto rounded-2xl border border-[#D7DCE2] bg-white">
+          <table className="min-w-full divide-y divide-[#E2E6EC] text-left text-sm">
+            <thead className="sticky top-0 bg-[#F7F8FA] font-mono text-[10px] font-semibold uppercase tracking-wider text-[#646B75]">
               <tr>
                 <th scope="col" className="px-4 py-3">Designation</th>
                 <th scope="col" className="px-4 py-3">Cadre</th>

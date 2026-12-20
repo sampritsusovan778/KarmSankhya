@@ -82,62 +82,46 @@ export default async function CompetenciesPage({
   return (
     <AppShell user={session} locale={locale} activePath="/competencies">
       <div className="space-y-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#FF5A1F]">
+              FRAC Ontology · Immutable Ledger
+            </p>
+            <h1 className="mt-1 font-serif text-3xl font-normal tracking-tight text-[#0F1115]">
               {m.headingCompetencies}
             </h1>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 font-mono text-xs text-[#646B75]">
               Subject:{" "}
-              <span className="font-semibold text-slate-900">
+              <span className="font-semibold text-[#0F1115]">
                 {matrix.subject.fullName}
               </span>{" "}
               ({matrix.subject.employeeCode} · {matrix.subject.designation} ·{" "}
               {matrix.subject.cadre} · {matrix.subject.divisionCode})
             </p>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {session.role === "ADMIN" && (
-              <>
-                <Link
-                  href="/competencies/benchmarks"
-                  className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
-                >
-                  Role Benchmarks
-                </Link>
-                <Link
-                  href="/competencies/import"
-                  className="rounded bg-blue-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-950"
-                >
-                  HRMS Import
-                </Link>
-              </>
-            )}
-          </div>
         </div>
 
         {session.role === "ADMIN" && (
           <nav
             aria-label="Competency governance tabs"
-            className="flex flex-wrap gap-1 border-b border-slate-200"
+            className="flex flex-wrap gap-1 border-b border-[#D7DCE2]"
           >
             <Link
               href="/competencies"
               aria-current="page"
-              className="border-b-2 border-blue-900 px-4 py-2 text-sm font-semibold text-blue-900"
+              className="border-b-2 border-[#FF5A1F] px-4 py-2 text-xs font-semibold text-[#0F1115]"
             >
               Competency Matrix
             </Link>
             <Link
               href="/competencies/benchmarks"
-              className="border-b-2 border-transparent px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-900"
+              className="border-b-2 border-transparent px-4 py-2 text-xs font-medium text-[#646B75] hover:text-[#0F1115]"
             >
               Role Benchmarks
             </Link>
             <Link
               href="/competencies/import"
-              className="border-b-2 border-transparent px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-900"
+              className="border-b-2 border-transparent px-4 py-2 text-xs font-medium text-[#646B75] hover:text-[#0F1115]"
             >
               HRMS Import
             </Link>
@@ -145,8 +129,8 @@ export default async function CompetenciesPage({
         )}
 
         {(session.role === "ADMIN" || session.role === "TRAINER") && (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-3">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#D7DCE2] bg-white p-3">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#646B75]">
               Inspect Official:
             </span>
             {officials.map((o) => {
@@ -155,10 +139,10 @@ export default async function CompetenciesPage({
                 <Link
                   key={o.id}
                   href={`/competencies?userId=${encodeURIComponent(o.id)}`}
-                  className={`rounded px-2.5 py-1 text-xs font-medium ${
+                  className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                     selected
-                      ? "bg-blue-900 text-white"
-                      : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                      ? "bg-[#0F1115] text-white"
+                      : "border border-[#D7DCE2] bg-[#F7F8FA] text-[#2A2E35] hover:border-[#0F1115]"
                   }`}
                 >
                   {o.fullName} ({o.division.code})
@@ -178,8 +162,8 @@ export default async function CompetenciesPage({
         <CompetencyExplorer rows={explorerRows} locale={locale} />
 
         {(session.role === "ADMIN" || session.role === "TRAINER") && (
-          <section className="space-y-2">
-            <h2 className="text-base font-semibold text-slate-900">
+          <section className="space-y-2.5 pt-2">
+            <h2 className="font-serif text-xl font-normal text-[#0F1115]">
               Append Verification Evidence (Immutable Ledger)
             </h2>
             <CompetencyEvidenceForm

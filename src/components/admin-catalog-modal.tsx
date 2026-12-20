@@ -141,7 +141,7 @@ export function AdminCatalogModal({
           setOpen(true);
           setNotice(null);
         }}
-        className="inline-flex cursor-pointer items-center gap-1.5 rounded bg-blue-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-950"
+        className="sk-btn-hot cursor-pointer px-4 py-2 text-xs"
       >
         <Plus className="h-3.5 w-3.5" aria-hidden="true" />
         Add Library Resource / TPAC Batch

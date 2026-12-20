@@ -45,6 +45,8 @@ function padToFour(arr: string[]): string[] {
   return [arr[0] ?? "", arr[1] ?? "", arr[2] ?? "", arr[3] ?? ""];
 }
 
+const LIFECYCLE_STEPS = ["DRAFT", "APPROVED", "ACTIVE", "RETIRED"] as const;
+
 export function QuestionReviewCard({
   item,
   telemetry,
@@ -110,45 +112,75 @@ export function QuestionReviewCard({
   const actions = NEXT_ACTIONS[item.status] ?? [];
 
   return (
-    <article className="space-y-3 rounded-lg border border-slate-200 bg-white p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <article className="space-y-3.5 rounded-2xl border border-[#D7DCE2] bg-white p-5">
+      {/* Visual Lifecycle Stepper */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E6EC] pb-3">
+        <ol className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]" aria-label="Question lifecycle">
+          {LIFECYCLE_STEPS.map((step, i) => {
+            const currentIdx = LIFECYCLE_STEPS.indexOf(
+              item.status as (typeof LIFECYCLE_STEPS)[number]
+            );
+            const active = item.status === step;
+            const passed = currentIdx > i && item.status !== "RETIRED";
+            return (
+              <li key={step} className="flex items-center gap-1.5">
+                <span
+                  className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                    active
+                      ? step === "ACTIVE"
+                        ? "bg-[#047857] text-white"
+                        : step === "RETIRED"
+                          ? "bg-[#64748B] text-white"
+                          : "bg-[#FF5A1F] text-white"
+                      : passed
+                        ? "bg-[#0F1115] text-white"
+                        : "bg-[#EEF0F2] text-[#9DA4AE]"
+                  }`}
+                >
+                  {step}
+                </span>
+                {i < LIFECYCLE_STEPS.length - 1 && (
+                  <span className="text-[#D7DCE2]" aria-hidden="true">→</span>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="rounded border border-slate-300 bg-slate-100 px-2 py-0.5 font-mono font-semibold text-slate-800">
-            {item.status}
-          </span>
-          <span className="font-mono font-semibold text-blue-900">{item.competencyCode}</span>
-          <span className="rounded bg-blue-50 px-2 py-0.5 font-medium text-blue-900">
+          <span className="font-mono font-semibold text-[#0F1115]">{item.competencyCode}</span>
+          <span className="rounded-full bg-[#FFE1D3] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#B8380B]">
             {item.bloomsLevel}
           </span>
-          <span className="text-slate-600">{item.citationLabel}</span>
+          <span className="font-mono text-[10px] text-[#646B75]">{item.citationLabel}</span>
         </div>
+      </div>
 
-        <div className="flex flex-wrap gap-2">
-          {canEditContent && (
-            <button
-              type="button"
-              onClick={() => setEditing((prev) => !prev)}
-              className="cursor-pointer rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-            >
-              {editing ? "Cancel Edit" : "Edit MCQ"}
-            </button>
-          )}
-          {actions.map((action) => (
-            <button
-              key={action.status}
-              type="button"
-              disabled={busy}
-              onClick={() => transition(action.status)}
-              className={`cursor-pointer rounded px-3 py-1 text-xs font-semibold disabled:opacity-60 ${
-                action.primary
-                  ? "bg-blue-900 text-white hover:bg-blue-950"
-                  : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
-              }`}
-            >
-              {action.label}
-            </button>
-          ))}
-        </div>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {canEditContent && (
+          <button
+            type="button"
+            onClick={() => setEditing((prev) => !prev)}
+            className="cursor-pointer rounded-full border border-[#D7DCE2] bg-white px-3 py-1 text-xs font-semibold text-[#0F1115] hover:border-[#0F1115]"
+          >
+            {editing ? "Cancel Edit" : "Edit MCQ"}
+          </button>
+        )}
+        {actions.map((action) => (
+          <button
+            key={action.status}
+            type="button"
+            disabled={busy}
+            onClick={() => transition(action.status)}
+            className={`cursor-pointer rounded-full px-3.5 py-1 text-xs font-semibold disabled:opacity-60 ${
+              action.primary
+                ? "bg-[#FF5A1F] text-white hover:bg-[#E54B12]"
+                : "border border-[#D7DCE2] bg-white text-[#2A2E35] hover:border-[#0F1115]"
+            }`}
+          >
+            {action.label}
+          </button>
+        ))}
       </div>
 
       {editing ? (

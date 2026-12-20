@@ -1,25 +1,156 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #f8fafc;
+  --bg: #eef0f2;
   --surface: #ffffff;
-  --ink: #0f172a;
-  --muted: #475569;
-  --border: #cbd5e1;
-  --accent: #1e3a8a;
-  --accent-hover: #172554;
-  --saffron: #b45309;
+  --surface-subtle: #f7f8fa;
+  --ink: #0f1115;
+  --body: #2a2e35;
+  --muted: #646b75;
+  --border: #d7dce2;
+  --code: #7a7f88;
+  --comment: #9da4ae;
+  --hot: #ff5a1f;
+  --hot-hover: #e54b12;
+  --hot-soft: #ffe1d3;
   --emerald: #047857;
+  --amber: #b45309;
+  --crimson: #b91c1c;
+}
+
+@theme inline {
+  --color-canvas: #eef0f2;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f7f8fa;
+  --color-ink: #0f1115;
+  --color-body: #2a2e35;
+  --color-muted: #646b75;
+  --color-border-hair: #d7dce2;
+  --color-code: #7a7f88;
+  --color-comment: #9da4ae;
+  --color-hot: #ff5a1f;
+  --color-hot-hover: #e54b12;
+  --color-hot-soft: #ffe1d3;
+  --color-accent: #ff5a1f;
+  --color-emerald-inst: #047857;
+  --color-amber-inst: #b45309;
+  --color-crimson-inst: #b91c1c;
+
+  --font-sans: var(--font-inter), var(--font-devanagari), system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-newsreader), var(--font-devanagari), Georgia, serif;
+  --font-mono: var(--font-ibm-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
 html,
 body {
   background-color: var(--bg);
   color: var(--ink);
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", sans-serif;
+  font-family: var(--font-sans);
+  overflow-x: clip;
 }
 
 *:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--hot);
   outline-offset: 2px;
+}
+
+/* Editorial card surface with restrained lift */
+.sk-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  transition:
+    border-color 280ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 280ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.sk-card-interactive:hover {
+  border-color: var(--ink);
+  box-shadow: 0 10px 26px -14px rgba(15, 17, 21, 0.28);
+  transform: translateY(-2px);
+}
+
+.sk-btn-hot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 9999px;
+  background-color: var(--hot);
+  color: #ffffff;
+  font-weight: 600;
+  transition:
+    background-color 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.sk-btn-hot:hover:not(:disabled) {
+  background-color: var(--hot-hover);
+  box-shadow: 0 8px 20px -10px rgba(255, 90, 31, 0.65);
+  transform: translateY(-1px);
+}
+
+.sk-btn-hot:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.sk-btn-dark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 9999px;
+  background-color: var(--ink);
+  color: #ffffff;
+  font-weight: 600;
+  transition:
+    background-color 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.sk-btn-dark:hover:not(:disabled) {
+  background-color: #242933;
+  transform: translateY(-1px);
+}
+
+.sk-btn-dark:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Native CSS container query wrapper for ScannerBelt mini-apps */
+.sk-belt-card-inner {
+  container-type: inline-size;
+  width: 100%;
+  height: 100%;
+}
+
+/* Subtle institutional drawer transition */
+@keyframes sk-drawer-in {
+  from {
+    transform: translateX(-16px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.sk-drawer-enter {
+  animation: sk-drawer-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk-drawer-enter {
+    animation: none;
+  }
+  .sk-card-interactive:hover,
+  .sk-btn-hot:hover:not(:disabled),
+  .sk-btn-dark:hover:not(:disabled) {
+    transform: none;
+  }
 }

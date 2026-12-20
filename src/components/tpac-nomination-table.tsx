@@ -78,14 +78,14 @@ export function TpacNominationTable({
 
   return (
     <>
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-        <div className="border-b border-slate-200 px-4 py-3">
-          <h4 className="text-sm font-bold text-slate-900">
+      <div className="overflow-x-auto rounded-2xl border border-[#D7DCE2] bg-white">
+        <div className="border-b border-[#E2E6EC] px-5 py-3.5">
+          <h4 className="font-serif text-lg font-normal text-[#0F1115]">
             TPAC Seat Demand Forecast &amp; Nomination Pipeline
           </h4>
         </div>
-        <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-          <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-600">
+        <table className="min-w-full divide-y divide-[#E2E6EC] text-left text-xs">
+          <thead className="sticky top-0 bg-[#F7F8FA] font-mono text-[10px] font-semibold uppercase tracking-wider text-[#646B75]">
             <tr>
               <th scope="col" className="px-4 py-2.5">Batch</th>
               <th scope="col" className="px-4 py-2.5">Competency</th>
@@ -133,7 +133,7 @@ export function TpacNominationTable({
                       <button
                         type="button"
                         onClick={() => setSelectedBatch(row)}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded border border-blue-900 bg-white px-2.5 py-1 text-[11px] font-semibold text-blue-900 hover:bg-blue-50"
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#0F1115] bg-white px-3 py-1 text-[11px] font-semibold text-[#0F1115] transition-colors hover:bg-[#0F1115] hover:text-white"
                       >
                         <Users className="h-3 w-3" aria-hidden="true" />
                         View Ranked Nominees ({count})
@@ -176,7 +176,7 @@ export function TpacNominationTable({
                   type="button"
                   onClick={() => exportCsv(selectedBatch)}
                   disabled={activeNominees.length === 0}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded bg-blue-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-950 disabled:opacity-50"
+                  className="sk-btn-hot cursor-pointer px-3.5 py-1.5 text-xs"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
                   Export CSV

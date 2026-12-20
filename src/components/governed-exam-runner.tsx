@@ -252,7 +252,7 @@ export function GovernedExamRunner({ questions: initialQuestions }: { questions:
     return (
       <div className="space-y-6">
         <div
-          className={`rounded-lg border p-5 ${
+          className={`rounded-2xl border p-6 ${
             autoFlagged
               ? "border-red-300 bg-red-50"
               : result.proctoringStatus === "FLAGGED"
@@ -260,12 +260,12 @@ export function GovernedExamRunner({ questions: initialQuestions }: { questions:
                 : "border-emerald-300 bg-emerald-50"
           }`}
         >
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-800">
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#2A2E35]">
             Proctoring Status: {result.proctoringStatus ?? "CLEAN"} · Strikes:{" "}
             {result.violationCount ?? 0}/{MAX_STRIKES}
             {result.overtimeFlagged ? " · OVERTIME FLAGGED" : ""}
           </p>
-          <p className="mt-1 text-2xl font-bold text-slate-900">
+          <p className="mt-1 font-serif text-3xl font-normal text-[#0F1115]">
             Score: {result.correctCount} / {result.questionCount} ({result.scorePercent}%)
           </p>
           {autoFlagged ? (
@@ -346,22 +346,22 @@ export function GovernedExamRunner({ questions: initialQuestions }: { questions:
   if (!started) {
     const faceCentered = faceProctor.cameraReady && faceProctor.faceCount === 1;
     return (
-      <section className="rounded-lg border border-slate-300 bg-white p-6 space-y-5">
+      <section className="space-y-5 rounded-2xl border border-[#D7DCE2] bg-white p-6">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-blue-900">
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#FF5A1F]">
             Edge AI Proctoring Pre-Flight Check
           </p>
-          <h2 className="mt-1 text-xl font-bold text-slate-900">
+          <h2 className="mt-1 font-serif text-2xl font-normal text-[#0F1115]">
             Webcam &amp; Fullscreen Readiness Gate
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Face detection runs <strong>100% locally in your browser</strong> via MediaPipe
-            BlazeFace. No webcam frames or video are ever uploaded to any server.
+          <p className="mt-1 text-xs text-[#646B75]">
+            Face detection runs <strong>100% locally in your browser</strong>. No webcam frames or
+            video are ever uploaded to any server.
           </p>
         </div>
 
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-          <div className="relative h-48 w-full overflow-hidden rounded-lg border-2 border-slate-300 bg-slate-950">
+          <div className="relative h-52 w-full overflow-hidden rounded-xl border border-[#D7DCE2] bg-[#0F1115]">
             <video
               ref={faceProctor.videoRef}
               muted
@@ -372,11 +372,15 @@ export function GovernedExamRunner({ questions: initialQuestions }: { questions:
               ref={faceProctor.canvasRef}
               className="pointer-events-none absolute inset-0 h-full w-full object-cover"
             />
-            <span className="absolute bottom-2 left-2 rounded bg-slate-900/80 px-2 py-0.5 font-mono text-[11px] font-bold text-white">
+            <span aria-hidden="true" className="pointer-events-none absolute left-3 top-3 h-4 w-4 border-l-2 border-t-2 border-[#FF5A1F]" />
+            <span aria-hidden="true" className="pointer-events-none absolute right-3 top-3 h-4 w-4 border-r-2 border-t-2 border-[#FF5A1F]" />
+            <span aria-hidden="true" className="pointer-events-none absolute bottom-3 left-3 h-4 w-4 border-b-2 border-l-2 border-[#FF5A1F]" />
+            <span aria-hidden="true" className="pointer-events-none absolute bottom-3 right-3 h-4 w-4 border-b-2 border-r-2 border-[#FF5A1F]" />
+            <span className="absolute bottom-2.5 left-3 rounded-full bg-[#0F1115]/85 px-2.5 py-0.5 font-mono text-[10px] font-bold text-white">
               {faceProctor.status}
             </span>
             {faceProctor.cameraReady && (
-              <span className="absolute bottom-2 right-2 rounded bg-slate-900/80 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-200">
+              <span className="absolute bottom-2.5 right-3 rounded-full bg-[#0F1115]/85 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-slate-200">
                 {faceProctor.detectorMode === "blazeface"
                   ? "BlazeFace AI"
                   : faceProctor.detectorMode === "liveness"
@@ -433,12 +437,12 @@ export function GovernedExamRunner({ questions: initialQuestions }: { questions:
           </div>
         )}
 
-        <div className="flex justify-end border-t border-slate-100 pt-4">
+        <div className="flex justify-end border-t border-[#E2E6EC] pt-4">
           <button
             type="button"
             disabled={!faceProctor.cameraReady || starting}
             onClick={() => void handleStartAttempt()}
-            className="rounded bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-950 disabled:opacity-50"
+            className="sk-btn-hot cursor-pointer px-6 py-2.5 text-sm"
           >
             {starting ? "Starting Attempt..." : "Enter Fullscreen & Start Proctored Exam"}
           </button>
@@ -466,15 +470,18 @@ export function GovernedExamRunner({ questions: initialQuestions }: { questions:
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/95 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1115]/95 p-4"
         >
-          <div className="max-w-md rounded-lg border-2 border-amber-400 bg-white p-6 text-center space-y-4 shadow-2xl">
-            <h2 className="text-lg font-bold text-slate-900">
+          <div className="max-w-md space-y-4 rounded-2xl border border-[#FF5A1F]/50 bg-[#0F1115] p-7 text-center text-white shadow-2xl">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#FF5A1F]">
+              Security Interlock Active
+            </p>
+            <h2 className="font-serif text-2xl font-normal text-white">
               Exam Paused — Fullscreen Lock Required
             </h2>
-            <p className="text-xs leading-relaxed text-slate-700">
+            <p className="text-xs leading-relaxed text-slate-300">
               All exam questions are locked while fullscreen is inactive or the window is
-              unfocused. Current strikes: <strong>{strikeCount}/{MAX_STRIKES}</strong>.
+              unfocused. Current strikes: <strong className="text-[#FF5A1F]">{strikeCount}/{MAX_STRIKES}</strong>.
             </p>
             <button
               type="button"
@@ -482,7 +489,7 @@ export function GovernedExamRunner({ questions: initialQuestions }: { questions:
                 lockdown.clearBlur();
                 void lockdown.enterFullscreen();
               }}
-              className="w-full rounded bg-blue-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-950"
+              className="sk-btn-hot w-full cursor-pointer px-4 py-2.5 text-sm"
             >
               Re-enter Fullscreen &amp; Resume
             </button>
@@ -554,23 +561,40 @@ export function GovernedExamRunner({ questions: initialQuestions }: { questions:
               </span>
               {idx + 1}. {q.stem}
             </legend>
-            <div className="mt-3 space-y-2">
-              {q.options.map((opt, optIdx) => (
-                <label
-                  key={optIdx}
-                  className="flex cursor-pointer items-start gap-2.5 rounded border border-slate-200 p-2.5 text-sm hover:bg-slate-50"
-                >
-                  <input
-                    type="radio"
-                    name={q.id}
-                    value={optIdx}
-                    checked={selected[q.id] === optIdx}
-                    onChange={() => setSelected((prev) => ({ ...prev, [q.id]: optIdx }))}
-                    className="mt-0.5"
-                  />
-                  <span>{opt}</span>
-                </label>
-              ))}
+            <div className="mt-3.5 space-y-2">
+              {q.options.map((opt, optIdx) => {
+                const isSelected = selected[q.id] === optIdx;
+                return (
+                  <label
+                    key={optIdx}
+                    className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-sm transition-colors ${
+                      isSelected
+                        ? "border-[#FF5A1F] bg-[#FFE1D3]/35 text-[#0F1115]"
+                        : "border-[#D7DCE2] bg-[#F7F8FA] text-[#2A2E35] hover:border-[#0F1115]"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name={q.id}
+                      value={optIdx}
+                      checked={isSelected}
+                      onChange={() => setSelected((prev) => ({ ...prev, [q.id]: optIdx }))}
+                      className="sr-only"
+                    />
+                    <span
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md font-mono text-[11px] font-bold ${
+                        isSelected
+                          ? "bg-[#FF5A1F] text-white"
+                          : "border border-[#D7DCE2] bg-white text-[#646B75]"
+                      }`}
+                      aria-hidden="true"
+                    >
+                      {String.fromCharCode(65 + optIdx)}
+                    </span>
+                    <span>{opt}</span>
+                  </label>
+                );
+              })}
             </div>
             <p className="mt-2 text-xs text-slate-500">Source: {q.citationLabel}</p>
           </fieldset>
@@ -589,7 +613,7 @@ export function GovernedExamRunner({ questions: initialQuestions }: { questions:
           <button
             type="submit"
             disabled={!allAnswered || busy}
-            className="rounded bg-blue-900 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-950 disabled:opacity-50"
+            className="sk-btn-hot cursor-pointer px-6 py-2.5 text-sm"
           >
             {busy ? "Scoring..." : "Submit Assessment"}
           </button>

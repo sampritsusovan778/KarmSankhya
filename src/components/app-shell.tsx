@@ -12,6 +12,27 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 
+const ROUTE_BREADCRUMBS: Record<string, string> = {
+  "/dashboard": "overview",
+  "/competencies": "competencies",
+  "/competencies/benchmarks": "benchmarks",
+  "/competencies/import": "hrms-import",
+  "/catalog": "library",
+  "/catalog/sync": "sync-jobs",
+  "/idp": "idp",
+  "/assessments": "assessments",
+  "/assessments/exam": "proctored-exam",
+  "/assessments/review": "sme-audit",
+  "/admin/users": "directory",
+  "/audit": "audit-trail",
+};
+
+const ROLE_BADGE_STYLES: Record<SessionUser["role"], string> = {
+  OFFICIAL: "border-[#D7DCE2] bg-[#F7F8FA] text-[#0F1115]",
+  TRAINER: "border-slate-300 bg-slate-900 text-white",
+  ADMIN: "border-[#FF5A1F]/40 bg-[#FFE1D3] text-[#B8380B]",
+};
+
 export function AppShell({ user, locale, activePath, children }: AppShellProps) {
   const m = MESSAGES[locale];
 
@@ -68,58 +89,76 @@ export function AppShell({ user, locale, activePath, children }: AppShellProps) 
             },
           ];
 
+  const breadcrumb = ROUTE_BREADCRUMBS[activePath] ?? activePath.replace(/^\//, "");
+
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen bg-[#EEF0F2] text-[#0F1115]">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-blue-900 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-[#FF5A1F] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
       >
         {m.skipToContent}
       </a>
 
       <div
-        className="h-1 w-full bg-gradient-to-r from-amber-600 via-white to-emerald-700"
+        className="h-0.5 w-full bg-gradient-to-r from-[#FF5A1F] via-white to-[#047857]"
         aria-hidden="true"
       />
 
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-30 border-b border-[#D7DCE2] bg-white/95 backdrop-blur-sm">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
             <NavDrawer
               sections={sections}
               appName={m.appName}
               activePath={activePath}
             />
-            <div
-              className="flex h-9 w-9 items-center justify-center rounded-md bg-blue-900 text-sm font-bold text-white"
-              aria-hidden="true"
+            <Link
+              href="/dashboard"
+              className="flex shrink-0 items-center gap-2.5"
             >
-              SK
-            </div>
-            <div>
-              <Link href="/dashboard" className="text-base font-bold tracking-tight text-slate-900">
+              <span
+                className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0F1115] font-mono text-xs font-semibold text-white"
+                aria-hidden="true"
+              >
+                SK
+              </span>
+              <span className="text-sm font-semibold tracking-tight text-[#0F1115]">
                 {m.appName}
-              </Link>
-              <p className="text-xs text-slate-600">MoSPI · DIID · NSSTA</p>
-            </div>
+              </span>
+            </Link>
+            <span
+              className="hidden h-4 w-px bg-[#D7DCE2] sm:inline-block"
+              aria-hidden="true"
+            />
+            <span className="hidden truncate rounded-full border border-[#D7DCE2] bg-[#F7F8FA] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#646B75] sm:inline-flex">
+              /{breadcrumb}
+            </span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2.5">
             <LanguageToggle locale={locale} label={m.languageLabel} />
-            <div className="hidden text-right sm:block">
-              <p className="text-xs font-semibold text-slate-900">
-                {locale === "hi" && user.fullNameHi ? user.fullNameHi : user.fullName}
-              </p>
-              <p className="text-[11px] text-slate-600">
-                {user.role} · {user.divisionCode} · {user.cadre}
-              </p>
+            <div className="hidden items-center gap-2 md:flex">
+              <div className="text-right leading-tight">
+                <p className="text-xs font-semibold text-[#0F1115]">
+                  {locale === "hi" && user.fullNameHi ? user.fullNameHi : user.fullName}
+                </p>
+                <p className="font-mono text-[10px] text-[#646B75]">
+                  {user.divisionCode} · {user.cadre}
+                </p>
+              </div>
+              <span
+                className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wide ${ROLE_BADGE_STYLES[user.role]}`}
+              >
+                {user.role}
+              </span>
             </div>
             <LogoutButton label={m.signOut} />
           </div>
         </div>
       </header>
 
-      <main id="main-content" className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <main id="main-content" className="mx-auto max-w-7xl px-4 py-7 sm:px-6 sm:py-8">
         {children}
       </main>
     </div>

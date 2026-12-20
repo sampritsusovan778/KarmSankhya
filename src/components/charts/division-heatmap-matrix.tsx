@@ -9,25 +9,25 @@ interface DivisionHeatmapMatrixProps {
 
 function getCellClass(avgLevel: number): string {
   if (avgLevel >= 4) {
-    return "bg-emerald-800 text-white border-emerald-900";
+    return "bg-[#047857] text-white border-[#065F46]";
   }
   if (avgLevel >= 3) {
     return "bg-emerald-100 text-emerald-950 border-emerald-300";
   }
   if (avgLevel >= 2) {
-    return "bg-amber-100 text-amber-950 border-amber-300";
+    return "bg-[#FFE1D3] text-[#7A2306] border-[#FDBA74]";
   }
-  return "bg-red-100 text-red-950 border-red-300";
+  return "bg-red-100 text-[#991B1B] border-red-300";
 }
 
 export function DivisionHeatmapMatrix({ matrix }: DivisionHeatmapMatrixProps) {
   if (matrix.rows.length === 0) {
     return (
-      <div className="rounded-lg border border-slate-200 bg-white p-5">
-        <h3 className="text-sm font-bold text-slate-900">
+      <div className="rounded-2xl border border-[#D7DCE2] bg-white p-5">
+        <h3 className="font-serif text-lg font-normal text-[#0F1115]">
           Division × FRAC Domain Proficiency Heatmap
         </h3>
-        <div className="mt-4 flex h-40 items-center justify-center rounded-md border border-dashed border-slate-300 bg-slate-50 px-4 text-center text-xs text-slate-600">
+        <div className="mt-4 flex h-40 items-center justify-center rounded-xl border border-dashed border-[#D7DCE2] bg-[#F7F8FA] px-4 text-center text-xs text-[#646B75]">
           No division competency evidence recorded yet.
         </div>
       </div>
@@ -35,19 +35,19 @@ export function DivisionHeatmapMatrix({ matrix }: DivisionHeatmapMatrixProps) {
   }
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-5">
+    <div className="rounded-2xl border border-[#D7DCE2] bg-white p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-sm font-bold text-slate-900">
+          <h3 className="font-serif text-lg font-normal text-[#0F1115]">
             Division × FRAC Domain Proficiency Heatmap
           </h3>
-          <p className="mt-0.5 text-xs text-slate-600">
+          <p className="mt-0.5 font-mono text-[11px] text-[#646B75]">
             Mean effective proficiency level (L0–L5) and evidence sample count per cell.
           </p>
         </div>
 
         <div
-          className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-slate-700"
+          className="flex flex-wrap items-center gap-2 font-mono text-[10px] font-medium text-[#2A2E35]"
           aria-label="Heatmap color scale"
         >
           <span className="inline-flex items-center gap-1">
@@ -55,7 +55,7 @@ export function DivisionHeatmapMatrix({ matrix }: DivisionHeatmapMatrixProps) {
             &lt; L2.0
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-3 w-3 rounded-sm border border-amber-300 bg-amber-100" aria-hidden="true" />
+            <span className="h-3 w-3 rounded-sm border border-[#FDBA74] bg-[#FFE1D3]" aria-hidden="true" />
             L2.0–2.9
           </span>
           <span className="inline-flex items-center gap-1">
@@ -63,11 +63,11 @@ export function DivisionHeatmapMatrix({ matrix }: DivisionHeatmapMatrixProps) {
             L3.0–3.9
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-3 w-3 rounded-sm border border-emerald-900 bg-emerald-800" aria-hidden="true" />
+            <span className="h-3 w-3 rounded-sm border border-[#065F46] bg-[#047857]" aria-hidden="true" />
             L4.0–5.0
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-3 w-3 rounded-sm border border-slate-200 bg-slate-50" aria-hidden="true" />
+            <span className="h-3 w-3 rounded-sm border border-[#D7DCE2] bg-[#F7F8FA]" aria-hidden="true" />
             No data
           </span>
         </div>
@@ -76,7 +76,7 @@ export function DivisionHeatmapMatrix({ matrix }: DivisionHeatmapMatrixProps) {
       <div className="mt-4 overflow-x-auto">
         <table className="min-w-full border-collapse text-left text-xs">
           <thead>
-            <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+            <tr className="border-b border-[#D7DCE2] bg-[#F7F8FA] font-mono text-[10px] font-semibold uppercase tracking-wider text-[#646B75]">
               <th scope="col" className="px-3 py-2.5">
                 Division
               </th>
@@ -90,12 +90,12 @@ export function DivisionHeatmapMatrix({ matrix }: DivisionHeatmapMatrixProps) {
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-200">
+          <tbody className="divide-y divide-[#E2E6EC]">
             {matrix.rows.map((row) => (
               <tr key={row.divisionCode}>
                 <th
                   scope="row"
-                  className="whitespace-nowrap px-3 py-2.5 font-mono text-xs font-bold text-slate-900"
+                  className="whitespace-nowrap px-3 py-2.5 font-mono text-xs font-bold text-[#0F1115]"
                 >
                   {row.divisionCode}
                 </th>
@@ -105,7 +105,7 @@ export function DivisionHeatmapMatrix({ matrix }: DivisionHeatmapMatrixProps) {
                     return (
                       <td
                         key={domain}
-                        className="border border-slate-200 bg-slate-50 px-3 py-2.5 text-center font-mono text-slate-500"
+                        className="border border-[#E2E6EC] bg-[#F7F8FA] px-3 py-2.5 text-center font-mono text-[#9DA4AE]"
                       >
                         —
                       </td>
@@ -130,15 +130,15 @@ export function DivisionHeatmapMatrix({ matrix }: DivisionHeatmapMatrixProps) {
                 <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums">
                   {row.overallAvgLevel !== null ? (
                     <>
-                      <span className="font-bold text-slate-900">
+                      <span className="font-bold text-[#0F1115]">
                         L{row.overallAvgLevel.toFixed(2)}
                       </span>
-                      <span className="ml-1.5 text-[11px] text-slate-600">
+                      <span className="ml-1.5 text-[11px] text-[#646B75]">
                         (n={row.totalSamples})
                       </span>
                     </>
                   ) : (
-                    <span className="text-slate-500">—</span>
+                    <span className="text-[#9DA4AE]">—</span>
                   )}
                 </td>
               </tr>

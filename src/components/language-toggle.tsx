@@ -24,14 +24,20 @@ export function LanguageToggle({ locale, label }: { locale: Locale; label: strin
   }
 
   return (
-    <div role="group" aria-label={label} className="inline-flex rounded-md border border-slate-300 bg-white p-0.5 text-xs font-medium">
+    <div
+      role="group"
+      aria-label={label}
+      className="inline-flex rounded-full border border-[#D7DCE2] bg-[#F7F8FA] p-0.5 font-mono text-[11px] font-medium"
+    >
       <button
         type="button"
         onClick={() => switchLocale("en")}
         disabled={busy}
         aria-pressed={locale === "en"}
-        className={`rounded px-2.5 py-1 transition-colors ${
-          locale === "en" ? "bg-blue-900 text-white" : "text-slate-700 hover:bg-slate-100"
+        className={`cursor-pointer rounded-full px-2.5 py-1 transition-colors ${
+          locale === "en"
+            ? "bg-[#0F1115] text-white"
+            : "text-[#646B75] hover:text-[#0F1115]"
         }`}
       >
         EN
@@ -41,8 +47,10 @@ export function LanguageToggle({ locale, label }: { locale: Locale; label: strin
         onClick={() => switchLocale("hi")}
         disabled={busy}
         aria-pressed={locale === "hi"}
-        className={`rounded px-2.5 py-1 transition-colors ${
-          locale === "hi" ? "bg-blue-900 text-white" : "text-slate-700 hover:bg-slate-100"
+        className={`cursor-pointer rounded-full px-2.5 py-1 transition-colors ${
+          locale === "hi"
+            ? "bg-[#0F1115] text-white"
+            : "text-[#646B75] hover:text-[#0F1115]"
         }`}
       >
         हिन्दी

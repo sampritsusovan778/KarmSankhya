@@ -117,15 +117,22 @@ export default async function DashboardPage({
       <div className="space-y-8">
         <section
           id="overview"
-          className="scroll-mt-6 rounded-lg border border-slate-200 bg-white p-6"
+          className="scroll-mt-16 rounded-2xl border border-[#D7DCE2] bg-white p-6"
         >
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#FF5A1F]">
+                {isAdmin
+                  ? "DIID · Command Overview"
+                  : isTrainer
+                    ? "NSSTA · Faculty Workspace"
+                    : "Official · Competency Overview"}
+              </p>
+              <h1 className="mt-1 font-serif text-3xl font-normal tracking-tight text-[#0F1115]">
                 {m.welcome},{" "}
                 {locale === "hi" && session.fullNameHi ? session.fullNameHi : session.fullName}
               </h1>
-              <p className="mt-1 text-sm text-slate-600">
+              <p className="mt-1 font-mono text-xs text-[#646B75]">
                 {session.designation} · {session.cadre} ·{" "}
                 {locale === "hi" ? session.divisionNameHi : session.divisionNameEn} (
                 {session.divisionCode})
@@ -136,19 +143,19 @@ export default async function DashboardPage({
                 <>
                   <Link
                     href="/admin/users"
-                    className="rounded-md bg-blue-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-950"
+                    className="sk-btn-hot px-4 py-2 text-xs"
                   >
                     {m.navWorkforceDirectory}
                   </Link>
                   <Link
                     href="/assessments/review"
-                    className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                    className="inline-flex items-center rounded-full border border-[#0F1115] bg-white px-4 py-2 text-xs font-semibold text-[#0F1115] transition-colors hover:bg-[#F7F8FA]"
                   >
                     {m.navSmeIntegrityAudit}
                   </Link>
                   <Link
                     href="/catalog/sync"
-                    className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                    className="inline-flex items-center rounded-full border border-[#D7DCE2] bg-white px-4 py-2 text-xs font-semibold text-[#2A2E35] transition-colors hover:border-[#0F1115]"
                   >
                     {m.navSyncJobs}
                   </Link>
@@ -157,19 +164,19 @@ export default async function DashboardPage({
                 <>
                   <Link
                     href="/assessments"
-                    className="rounded-md bg-blue-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-950"
+                    className="sk-btn-hot px-4 py-2 text-xs"
                   >
                     Upload Material / Generate MCQs
                   </Link>
                   <Link
                     href="/assessments/review"
-                    className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                    className="inline-flex items-center rounded-full border border-[#0F1115] bg-white px-4 py-2 text-xs font-semibold text-[#0F1115] transition-colors hover:bg-[#F7F8FA]"
                   >
                     Open SME &amp; Integrity Queue
                   </Link>
                   <Link
                     href="/competencies"
-                    className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                    className="inline-flex items-center rounded-full border border-[#D7DCE2] bg-white px-4 py-2 text-xs font-semibold text-[#2A2E35] transition-colors hover:border-[#0F1115]"
                   >
                     {m.navTraineeCompetencies}
                   </Link>
@@ -178,19 +185,19 @@ export default async function DashboardPage({
                 <>
                   <a
                     href="#gaps"
-                    className="rounded-md bg-blue-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-950"
+                    className="sk-btn-hot px-4 py-2 text-xs"
                   >
                     {m.actionReviewGaps}
                   </a>
                   <Link
                     href="/idp"
-                    className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                    className="inline-flex items-center rounded-full border border-[#0F1115] bg-white px-4 py-2 text-xs font-semibold text-[#0F1115] transition-colors hover:bg-[#F7F8FA]"
                   >
                     {m.actionOpenIdp}
                   </Link>
                   <Link
                     href="/competencies"
-                    className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                    className="inline-flex items-center rounded-full border border-[#D7DCE2] bg-white px-4 py-2 text-xs font-semibold text-[#2A2E35] transition-colors hover:border-[#0F1115]"
                   >
                     {m.navCompetencies}
                   </Link>
@@ -200,69 +207,69 @@ export default async function DashboardPage({
           </div>
 
           {isAdmin && admin ? (
-            <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-slate-100 pt-5 sm:grid-cols-3 lg:grid-cols-5">
+            <dl className="mt-6 grid grid-cols-2 gap-3.5 border-t border-[#E2E6EC] pt-5 sm:grid-cols-3 lg:grid-cols-5">
               <Link
                 href="/admin/users"
-                className="rounded-md border border-slate-200 bg-slate-50 p-3 transition-colors hover:border-blue-800"
+                className="rounded-xl border border-[#D7DCE2] border-t-2 border-t-[#0F1115] bg-[#F7F8FA] p-3.5 transition-colors hover:border-[#0F1115] hover:bg-white"
               >
-                <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#646B75]">
                   Active Officials →
                 </dt>
-                <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-slate-900">
+                <dd className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-[#0F1115]">
                   {admin.totalOfficials}
                 </dd>
               </Link>
               <Link
                 href="/competencies"
-                className="rounded-md border border-slate-200 bg-slate-50 p-3 transition-colors hover:border-blue-800"
+                className="rounded-xl border border-[#D7DCE2] border-t-2 border-t-[#FF5A1F] bg-[#F7F8FA] p-3.5 transition-colors hover:border-[#0F1115] hover:bg-white"
               >
-                <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#646B75]">
                   Evidence Ledger Entries →
                 </dt>
-                <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-blue-900">
+                <dd className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-[#0F1115]">
                   {admin.totalEvidenceRows}
                 </dd>
               </Link>
-              <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3">
-                <dt className="text-[11px] font-semibold uppercase tracking-wide text-emerald-900">
+              <div className="rounded-xl border border-emerald-200 border-t-2 border-t-[#047857] bg-emerald-50/70 p-3.5">
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#047857]">
                   Pre/Post Training Lift
                 </dt>
-                <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-emerald-800">
+                <dd className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-[#047857]">
                   {admin.lift.avgLiftLevels >= 0 ? "+" : ""}
                   {admin.lift.avgLiftLevels}L
                 </dd>
-                <dd className="text-[10px] text-emerald-900">
+                <dd className="font-mono text-[10px] text-[#047857]">
                   {admin.lift.pairedObservations} paired obs.
                 </dd>
               </div>
               <Link
                 href="/assessments/review"
-                className="rounded-md border border-amber-200 bg-amber-50 p-3 transition-colors hover:border-amber-500"
+                className="rounded-xl border border-[#FF5A1F]/30 border-t-2 border-t-[#FF5A1F] bg-[#FFE1D3]/45 p-3.5 transition-colors hover:border-[#FF5A1F]"
               >
-                <dt className="text-[11px] font-semibold uppercase tracking-wide text-amber-900">
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#B8380B]">
                   Pending Governance Queue →
                 </dt>
-                <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-amber-900">
+                <dd className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-[#B8380B]">
                   {admin.pendingGovernanceCount}
                 </dd>
-                <dd className="text-[10px] text-amber-900">
+                <dd className="font-mono text-[10px] text-[#B8380B]">
                   {admin.draftQuestionsCount} draft · {admin.flaggedAttemptsCount} flagged
                 </dd>
               </Link>
               <Link
                 href="/catalog/sync"
-                className={`rounded-md border p-3 transition-colors hover:border-red-500 ${
+                className={`rounded-xl border border-t-2 p-3.5 transition-colors hover:border-[#B91C1C] ${
                   admin.failedJobsCount > 0
-                    ? "border-red-200 bg-red-50"
-                    : "border-slate-200 bg-slate-50"
+                    ? "border-red-200 border-t-[#B91C1C] bg-red-50/70"
+                    : "border-[#D7DCE2] border-t-[#646B75] bg-[#F7F8FA]"
                 }`}
               >
-                <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-700">
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#646B75]">
                   Failed / Dead-Letter Jobs →
                 </dt>
                 <dd
-                  className={`mt-1 font-mono text-2xl font-bold tabular-nums ${
-                    admin.failedJobsCount > 0 ? "text-red-800" : "text-slate-900"
+                  className={`mt-1.5 font-mono text-2xl font-bold tabular-nums ${
+                    admin.failedJobsCount > 0 ? "text-[#B91C1C]" : "text-[#0F1115]"
                   }`}
                 >
                   {admin.failedJobsCount}
@@ -270,87 +277,87 @@ export default async function DashboardPage({
               </Link>
             </dl>
           ) : isTrainer && trainer ? (
-            <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-slate-100 pt-5 sm:grid-cols-3 lg:grid-cols-5">
-              <div className="rounded-md border border-amber-200 bg-amber-50 p-3">
-                <dt className="text-[11px] font-semibold uppercase tracking-wide text-amber-900">
+            <dl className="mt-6 grid grid-cols-2 gap-3.5 border-t border-[#E2E6EC] pt-5 sm:grid-cols-3 lg:grid-cols-5">
+              <div className="rounded-xl border border-[#FF5A1F]/30 border-t-2 border-t-[#FF5A1F] bg-[#FFE1D3]/45 p-3.5">
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#B8380B]">
                   Draft MCQs Awaiting Review
                 </dt>
-                <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-amber-900">
+                <dd className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-[#B8380B]">
                   {draftQuestions}
                 </dd>
               </div>
-              <div className="rounded-md border border-red-200 bg-red-50 p-3">
-                <dt className="text-[11px] font-semibold uppercase tracking-wide text-red-900">
+              <div className="rounded-xl border border-red-200 border-t-2 border-t-[#B91C1C] bg-red-50/70 p-3.5">
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#B91C1C]">
                   Flagged Proctored Attempts
                 </dt>
-                <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-red-800">
+                <dd className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-[#B91C1C]">
                   {trainer.flaggedAttemptsCount}
                 </dd>
               </div>
-              <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
-                <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+              <div className="rounded-xl border border-[#D7DCE2] border-t-2 border-t-[#646B75] bg-[#F7F8FA] p-3.5">
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#646B75]">
                   Pending Materials
                 </dt>
-                <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-slate-900">
+                <dd className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-[#0F1115]">
                   {trainer.pendingMaterialsCount}
                 </dd>
               </div>
-              <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
-                <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+              <div className="rounded-xl border border-[#D7DCE2] border-t-2 border-t-[#0F1115] bg-[#F7F8FA] p-3.5">
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#646B75]">
                   Active Cohort Trainees
                 </dt>
-                <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-blue-900">
+                <dd className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-[#0F1115]">
                   {trainer.activeTraineesCount}
                 </dd>
               </div>
-              <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3">
-                <dt className="text-[11px] font-semibold uppercase tracking-wide text-emerald-900">
+              <div className="rounded-xl border border-emerald-200 border-t-2 border-t-[#047857] bg-emerald-50/70 p-3.5">
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#047857]">
                   Published Active MCQs
                 </dt>
-                <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-emerald-800">
+                <dd className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-[#047857]">
                   {activeQuestions}
                 </dd>
               </div>
             </dl>
           ) : learner ? (
-            <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-slate-100 pt-5 sm:grid-cols-3 lg:grid-cols-5">
-              <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
-                <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+            <dl className="mt-6 grid grid-cols-2 gap-3.5 border-t border-[#E2E6EC] pt-5 sm:grid-cols-3 lg:grid-cols-5">
+              <div className="rounded-xl border border-[#D7DCE2] border-t-2 border-t-[#0F1115] bg-[#F7F8FA] p-3.5">
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#646B75]">
                   Readiness
                 </dt>
-                <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-slate-900">
+                <dd className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-[#0F1115]">
                   {learner.readinessPercent}%
                 </dd>
               </div>
-              <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
-                <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+              <div className="rounded-xl border border-emerald-200 border-t-2 border-t-[#047857] bg-emerald-50/60 p-3.5">
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#047857]">
                   Benchmarks Met
                 </dt>
-                <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-emerald-800">
+                <dd className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-[#047857]">
                   {learner.metCount} / {learner.totalBenchmarks}
                 </dd>
               </div>
-              <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
-                <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+              <div className="rounded-xl border border-red-200 border-t-2 border-t-[#B91C1C] bg-red-50/60 p-3.5">
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#B91C1C]">
                   Critical Gaps
                 </dt>
-                <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-red-800">
+                <dd className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-[#B91C1C]">
                   {learner.criticalGaps}
                 </dd>
               </div>
-              <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
-                <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+              <div className="rounded-xl border border-amber-200 border-t-2 border-t-[#B45309] bg-amber-50/60 p-3.5">
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#B45309]">
                   Diagnostics Needed
                 </dt>
-                <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-amber-800">
+                <dd className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-[#B45309]">
                   {learner.diagnosticsNeeded}
                 </dd>
               </div>
-              <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
-                <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+              <div className="rounded-xl border border-[#FF5A1F]/30 border-t-2 border-t-[#FF5A1F] bg-[#FFE1D3]/45 p-3.5">
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#B8380B]">
                   IDP Completed
                 </dt>
-                <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-blue-900">
+                <dd className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-[#B8380B]">
                   {learner.idpCompleted} / {learner.idpTotal}
                 </dd>
               </div>
@@ -371,7 +378,7 @@ export default async function DashboardPage({
         >
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 id="gaps-heading" className="text-lg font-bold tracking-tight text-slate-900">
+              <h2 id="gaps-heading" className="font-serif text-2xl font-normal tracking-tight text-[#0F1115]">
                 {m.headingGaps}
               </h2>
               <p className="mt-0.5 text-sm text-slate-600">
@@ -401,24 +408,25 @@ export default async function DashboardPage({
 
           {canInspectOthers && officials.length > 0 && (
             <div
-              className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-3"
+              className="flex flex-wrap items-center gap-2 rounded-xl border border-[#D7DCE2] bg-white p-3"
               role="navigation"
               aria-label="Inspect official gap profile"
             >
-              <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#646B75]">
                 Inspect Official:
               </span>
               {officials.map((o) => {
                 const isSelected = o.id === subject.id;
+                const hash = isAdmin ? "#inspect-official" : "#gaps";
                 return (
                   <Link
                     key={o.id}
-                    href={`/dashboard?userId=${encodeURIComponent(o.id)}#gaps`}
+                    href={`/dashboard?userId=${encodeURIComponent(o.id)}${hash}`}
                     aria-current={isSelected ? "true" : undefined}
-                    className={`rounded px-2.5 py-1 text-xs font-medium ${
+                    className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                       isSelected
-                        ? "bg-blue-900 text-white"
-                        : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-200"
+                        ? "bg-[#0F1115] text-white"
+                        : "border border-[#D7DCE2] bg-[#F7F8FA] text-[#2A2E35] hover:border-[#0F1115]"
                     }`}
                   >
                     {o.fullName} ({o.division.code})
@@ -455,7 +463,7 @@ export default async function DashboardPage({
             <div>
               <h2
                 id="analytics-heading"
-                className="text-lg font-bold tracking-tight text-slate-900"
+                className="font-serif text-2xl font-normal tracking-tight text-[#0F1115]"
               >
                 {m.headingAnalytics}
               </h2>

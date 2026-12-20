@@ -30,7 +30,7 @@ export function JobRetryButton({ jobId }: { jobId: string }) {
         type="button"
         disabled={busy}
         onClick={() => void onRetry()}
-        className="cursor-pointer rounded border border-blue-900 bg-white px-2.5 py-1 text-[11px] font-semibold text-blue-900 hover:bg-blue-50 disabled:opacity-50"
+        className="cursor-pointer rounded-full border border-[#FF5A1F] bg-white px-3 py-1 text-[11px] font-semibold text-[#B8380B] hover:bg-[#FFE1D3] disabled:opacity-50"
       >
         {busy ? "Resetting..." : "Retry"}
       </button>

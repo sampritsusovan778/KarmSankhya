@@ -9,7 +9,7 @@ import {
 } from "recharts";
 import type { PriorityDistributionRow } from "@/modules/analytics/domain";
 import type { BenchmarkKind } from "@/modules/competency/domain";
-import { LENS_LABELS, PRIORITY_COLORS } from "./chart-labels";
+import { LENS_LABELS, PRIORITY_COLORS, SK_CHART_THEME } from "./chart-labels";
 
 interface LensSummaryInput {
   total: number;
@@ -41,17 +41,17 @@ function PriorityTooltip({
   if (!slice) return null;
 
   return (
-    <div className="rounded-md border border-slate-300 bg-white px-3 py-2 text-xs shadow-sm">
+    <div className="rounded-lg border border-white/10 bg-[#0F1115] px-3 py-2 text-xs text-white shadow-xl">
       <div className="flex items-center gap-2">
         <span
           className="inline-block h-2.5 w-2.5 rounded-full"
           style={{ backgroundColor: slice.color }}
           aria-hidden="true"
         />
-        <span className="font-semibold text-slate-900">{slice.name}</span>
+        <span className="font-semibold">{slice.name}</span>
       </div>
-      <p className="mt-1 font-mono tabular-nums text-slate-700">
-        <strong className="text-slate-900">{slice.value}</strong> benchmark
+      <p className="mt-1 font-mono tabular-nums text-slate-300">
+        <strong className="text-white">{slice.value}</strong> benchmark
         {slice.value === 1 ? "" : "s"} ({slice.pct}%)
       </p>
     </div>
@@ -59,9 +59,21 @@ function PriorityTooltip({
 }
 
 const LENS_ACCENTS: Record<BenchmarkKind, { met: string; track: string; badge: string }> = {
-  CURRENT_ROLE: { met: "#1e3a8a", track: "#dbeafe", badge: "text-blue-900 bg-blue-50 border-blue-200" },
-  DIVISIONAL_MANDATE: { met: "#047857", track: "#d1fae5", badge: "text-emerald-900 bg-emerald-50 border-emerald-200" },
-  CAREER_PROGRESSION: { met: "#b45309", track: "#fef3c7", badge: "text-amber-900 bg-amber-50 border-amber-200" },
+  CURRENT_ROLE: {
+    met: SK_CHART_THEME.saffron,
+    track: "#FFE1D3",
+    badge: "text-[#B8380B] bg-[#FFE1D3] border-[#FF5A1F]/30",
+  },
+  DIVISIONAL_MANDATE: {
+    met: SK_CHART_THEME.emerald,
+    track: "#D1FAE5",
+    badge: "text-[#047857] bg-emerald-50 border-emerald-200",
+  },
+  CAREER_PROGRESSION: {
+    met: SK_CHART_THEME.ink,
+    track: "#E2E6EC",
+    badge: "text-[#0F1115] bg-[#F7F8FA] border-[#D7DCE2]",
+  },
 };
 
 function LensRadialGauge({
@@ -86,7 +98,7 @@ function LensRadialGauge({
 
   return (
     <div
-      className="flex flex-col items-center rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-4 text-center"
+      className="flex flex-col items-center rounded-xl border border-[#E2E6EC] bg-[#F7F8FA] px-3 py-4 text-center"
       aria-label={`${label}: ${pct}% met (${met} of ${total})`}
     >
       <div className="relative h-24 w-24">
@@ -112,16 +124,16 @@ function LensRadialGauge({
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="font-mono text-lg font-bold tabular-nums text-slate-900">
+          <span className="font-mono text-lg font-bold tabular-nums text-[#0F1115]">
             {pct}%
           </span>
-          <span className="font-mono text-[10px] text-slate-500">
+          <span className="font-mono text-[10px] text-[#646B75]">
             {met}/{total}
           </span>
         </div>
       </div>
 
-      <p className="mt-2.5 text-xs font-bold leading-tight text-slate-900">{label}</p>
+      <p className="mt-2.5 text-xs font-semibold leading-tight text-[#0F1115]">{label}</p>
       <span
         className={`mt-1.5 inline-flex rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${accent.badge}`}
       >
@@ -166,11 +178,11 @@ export function LensPriorityChart({
 
   if (totalLensBenchmarks === 0 && totalPriorityCount === 0) {
     return (
-      <div className="rounded-lg border border-slate-200 bg-white p-5">
-        <h3 className="text-sm font-bold text-slate-900">
+      <div className="rounded-2xl border border-[#D7DCE2] bg-white p-5">
+        <h3 className="font-serif text-lg font-normal text-[#0F1115]">
           Benchmark Lenses &amp; Gap Priority Distribution
         </h3>
-        <div className="mt-4 flex h-56 items-center justify-center rounded-md border border-dashed border-slate-300 bg-slate-50 px-4 text-center text-xs text-slate-600">
+        <div className="mt-4 flex h-56 items-center justify-center rounded-xl border border-dashed border-[#D7DCE2] bg-[#F7F8FA] px-4 text-center text-xs text-[#646B75]">
           No benchmark lens or gap priority data available yet.
         </div>
       </div>
@@ -178,20 +190,19 @@ export function LensPriorityChart({
   }
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-5">
+    <div className="rounded-2xl border border-[#D7DCE2] bg-white p-5">
       <div>
-        <h3 className="text-sm font-bold text-slate-900">
+        <h3 className="font-serif text-lg font-normal text-[#0F1115]">
           Benchmark Lenses &amp; Gap Priority Distribution
         </h3>
-        <p className="mt-0.5 text-xs text-slate-600">
-          Circular readiness rings across all 3 statutory lenses and severity donut breakdown.
+        <p className="mt-0.5 font-mono text-[11px] text-[#646B75]">
+          Readiness rings across 3 statutory lenses and severity donut breakdown.
         </p>
       </div>
 
       <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left: 3 Circular Radial Progress Gauges */}
         <div className="flex flex-col justify-center lg:col-span-7">
-          <p className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+          <p className="mb-3 font-mono text-[10px] font-semibold uppercase tracking-widest text-[#646B75]">
             Statutory Lens Readiness
           </p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -208,9 +219,8 @@ export function LensPriorityChart({
           </div>
         </div>
 
-        {/* Right: Circular Donut Chart for Gap Priority */}
-        <div className="flex flex-col items-center justify-center border-t border-slate-100 pt-4 lg:col-span-5 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
-          <p className="mb-2 self-start text-[11px] font-semibold uppercase tracking-wide text-slate-600 lg:self-center">
+        <div className="flex flex-col items-center justify-center border-t border-[#E2E6EC] pt-4 lg:col-span-5 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
+          <p className="mb-2 self-start font-mono text-[10px] font-semibold uppercase tracking-widest text-[#646B75] lg:self-center">
             Gap Priority Donut
           </p>
           <div className="relative h-[180px] w-full max-w-[200px]">
@@ -237,10 +247,10 @@ export function LensPriorityChart({
               </PieChart>
             </ResponsiveContainer>
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-              <span className="font-mono text-2xl font-bold tabular-nums text-slate-900">
+              <span className="font-mono text-2xl font-bold tabular-nums text-[#0F1115]">
                 {totalPriorityCount}
               </span>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[#646B75]">
                 Total
               </span>
             </div>
@@ -255,15 +265,15 @@ export function LensPriorityChart({
               return (
                 <li
                   key={row.priority}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px]"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#D7DCE2] bg-[#F7F8FA] px-2.5 py-0.5 text-[10px]"
                 >
                   <span
                     className="h-2 w-2 rounded-full"
                     style={{ backgroundColor: PRIORITY_COLORS[row.priority] }}
                     aria-hidden="true"
                   />
-                  <span className="font-semibold text-slate-800">{row.priority}</span>
-                  <span className="font-mono tabular-nums text-slate-600">
+                  <span className="font-mono font-semibold text-[#0F1115]">{row.priority}</span>
+                  <span className="font-mono tabular-nums text-[#646B75]">
                     {row.count} ({pct}%)
                   </span>
                 </li>

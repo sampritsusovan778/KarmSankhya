@@ -206,9 +206,9 @@ export function TrainerMaterialPanel({
     <div className="space-y-6">
       <form
         onSubmit={onUpload}
-        className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-white p-5 md:grid-cols-6"
+        className="grid grid-cols-1 gap-4 rounded-2xl border border-[#D7DCE2] bg-white p-6 md:grid-cols-6"
       >
-        <h2 className="text-base font-bold text-slate-900 md:col-span-6">
+        <h2 className="font-serif text-xl font-normal text-[#0F1115] md:col-span-6">
           Upload Training Material (PDF / DOCX / PPTX / Transcript)
         </h2>
 
@@ -266,8 +266,8 @@ export function TrainerMaterialPanel({
           </select>
         </div>
 
-        <div className="md:col-span-3">
-          <label htmlFor="mat-file" className="block text-xs font-semibold text-slate-700">
+        <div className="rounded-xl border border-dashed border-[#D7DCE2] bg-[#F7F8FA] p-3.5 md:col-span-3">
+          <label htmlFor="mat-file" className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#646B75]">
             Binary File (.pdf, .docx, .pptx, .txt, .vtt)
           </label>
           <input
@@ -276,7 +276,7 @@ export function TrainerMaterialPanel({
             type="file"
             accept=".pdf,.docx,.pptx,.txt,.vtt"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            className="mt-1 block w-full text-xs text-slate-700"
+            className="mt-2 block w-full text-xs text-[#2A2E35]"
           />
         </div>
 
@@ -298,7 +298,7 @@ export function TrainerMaterialPanel({
           <button
             type="submit"
             disabled={busy || (!file && rawText.trim().length < 40)}
-            className="cursor-pointer rounded bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-950 disabled:opacity-50"
+            className="sk-btn-hot cursor-pointer px-5 py-2 text-xs"
           >
             {busy ? "Processing..." : "Upload & Parse Chunks"}
           </button>
@@ -306,7 +306,7 @@ export function TrainerMaterialPanel({
       </form>
 
       {/* Collapsible Manual Draft MCQ Authoring Form */}
-      <details className="rounded-lg border border-slate-200 bg-white">
+      <details className="rounded-2xl border border-[#D7DCE2] bg-white">
         <summary className="cursor-pointer px-5 py-3.5 text-sm font-bold text-slate-900 hover:bg-slate-50">
           Author Manual Draft MCQ (works without LLM provider)
         </summary>

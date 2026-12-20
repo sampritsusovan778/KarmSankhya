@@ -36,10 +36,13 @@ export default async function AdminUsersPage() {
     <AppShell user={session} locale={locale} activePath="/admin/users">
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#FF5A1F]">
+            DIID · Identity &amp; Access Control
+          </p>
+          <h1 className="mt-1 font-serif text-3xl font-normal tracking-tight text-[#0F1115]">
             Workforce Directory &amp; Role Governance
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-[#646B75]">
             Manage officials, trainers, division/cadre scopes, and account status. Every change
             writes an immutable audit record and revokes active sessions on privilege changes.
           </p>

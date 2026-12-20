@@ -38,7 +38,7 @@ export function DashboardSectionTabs({
 
   return (
     <div
-      className="sticky top-0 z-10 -mx-1 border-b border-slate-200 bg-slate-50/95 px-1 py-2"
+      className="sticky top-14 z-20 -mx-1 border-b border-[#D7DCE2] bg-[#EEF0F2]/95 px-1 py-2.5 backdrop-blur-sm"
       role="navigation"
       aria-label="Overview section navigation"
     >
@@ -54,19 +54,19 @@ export function DashboardSectionTabs({
                 e.preventDefault();
                 handleJump(tab.id);
               }}
-              className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 isActive
-                  ? "border-blue-900 bg-blue-900 text-white"
-                  : "border-slate-300 bg-white text-slate-800 hover:bg-slate-100"
+                  ? "border-[#0F1115] bg-[#0F1115] text-white"
+                  : "border-[#D7DCE2] bg-white text-[#2A2E35] hover:border-[#0F1115]"
               }`}
             >
               <span>{tab.label}</span>
               {tab.badge && (
                 <span
-                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                  className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
                     isActive
-                      ? "bg-blue-800 text-blue-50"
-                      : "bg-slate-100 text-slate-700"
+                      ? "bg-[#FF5A1F] text-white"
+                      : "bg-[#EEF0F2] text-[#646B75]"
                   }`}
                 >
                   {tab.badge}

@@ -235,7 +235,7 @@ export function AdminUsersPanel({
         </div>
       )}
 
-      <div className="flex flex-wrap items-end justify-between gap-3 rounded-lg border border-slate-200 bg-white p-4">
+      <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-[#D7DCE2] bg-white p-5">
         <div className="flex flex-wrap items-end gap-3">
           <div>
             <label htmlFor="user-search" className="block text-[11px] font-semibold text-slate-600">
@@ -324,16 +324,16 @@ export function AdminUsersPanel({
             setCreating(true);
             setNotice(null);
           }}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-blue-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-950"
+          className="sk-btn-hot cursor-pointer px-4 py-2 text-xs"
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           Add Official
         </button>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-        <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-          <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-600">
+      <div className="overflow-x-auto rounded-2xl border border-[#D7DCE2] bg-white">
+        <table className="min-w-full divide-y divide-[#E2E6EC] text-left text-xs">
+          <thead className="sticky top-0 bg-[#F7F8FA] font-mono text-[10px] font-semibold uppercase tracking-wider text-[#646B75]">
             <tr>
               <th scope="col" className="px-4 py-3">Official</th>
               <th scope="col" className="px-4 py-3">Role</th>
@@ -389,7 +389,7 @@ export function AdminUsersPanel({
                     <button
                       type="button"
                       onClick={() => openEdit(u)}
-                      className="cursor-pointer rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-800 hover:bg-slate-100"
+                      className="cursor-pointer rounded-full border border-[#D7DCE2] bg-white px-3 py-1 text-[11px] font-semibold text-[#0F1115] hover:border-[#0F1115]"
                     >
                       Edit
                     </button>

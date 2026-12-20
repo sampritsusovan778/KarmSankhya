@@ -77,20 +77,20 @@ export function HrmsImportPanel() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border border-slate-200 bg-white p-4 space-y-3">
+      <div className="space-y-4 rounded-2xl border border-[#D7DCE2] bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div role="group" aria-label="Import format" className="inline-flex rounded border border-slate-300 bg-slate-50 p-0.5 text-xs font-semibold">
+          <div role="group" aria-label="Import format" className="inline-flex rounded-full border border-[#D7DCE2] bg-[#F7F8FA] p-0.5 font-mono text-xs font-semibold">
             <button
               type="button"
               onClick={() => setFormat("csv")}
-              className={`rounded px-3 py-1 ${format === "csv" ? "bg-blue-900 text-white" : "text-slate-700"}`}
+              className={`cursor-pointer rounded-full px-3.5 py-1 ${format === "csv" ? "bg-[#0F1115] text-white" : "text-[#646B75]"}`}
             >
               CSV
             </button>
             <button
               type="button"
               onClick={() => setFormat("json")}
-              className={`rounded px-3 py-1 ${format === "json" ? "bg-blue-900 text-white" : "text-slate-700"}`}
+              className={`cursor-pointer rounded-full px-3.5 py-1 ${format === "json" ? "bg-[#0F1115] text-white" : "text-[#646B75]"}`}
             >
               JSON
             </button>
@@ -101,7 +101,7 @@ export function HrmsImportPanel() {
               type="button"
               disabled={busy}
               onClick={() => callImport("preview")}
-              className="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-100 disabled:opacity-60"
+              className="cursor-pointer rounded-full border border-[#0F1115] bg-white px-4 py-1.5 text-xs font-semibold text-[#0F1115] hover:bg-[#F7F8FA] disabled:opacity-60"
             >
               Dry-Run Preview
             </button>
@@ -109,7 +109,7 @@ export function HrmsImportPanel() {
               type="button"
               disabled={busy}
               onClick={() => callImport("commit")}
-              className="rounded bg-blue-900 px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-950 disabled:opacity-60"
+              className="sk-btn-hot cursor-pointer px-4 py-1.5 text-xs"
             >
               Commit Valid Rows
             </button>
@@ -142,9 +142,9 @@ export function HrmsImportPanel() {
       </div>
 
       {preview && (
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-          <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-            <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-600">
+        <div className="overflow-x-auto rounded-2xl border border-[#D7DCE2] bg-white">
+          <table className="min-w-full divide-y divide-[#E2E6EC] text-left text-xs">
+            <thead className="sticky top-0 bg-[#F7F8FA] font-mono text-[10px] font-semibold uppercase tracking-wider text-[#646B75]">
               <tr>
                 <th scope="col" className="px-3 py-2">Row</th>
                 <th scope="col" className="px-3 py-2">Employee</th>
