@@ -9,18 +9,25 @@ export interface NavDrawerItem {
   label: string;
 }
 
+export interface NavDrawerSection {
+  label?: string;
+  items: NavDrawerItem[];
+}
+
 interface NavDrawerProps {
-  primaryItems: NavDrawerItem[];
-  adminItems: NavDrawerItem[];
-  adminSectionLabel: string;
+  primaryItems?: NavDrawerItem[];
+  adminItems?: NavDrawerItem[];
+  adminSectionLabel?: string;
+  sections?: NavDrawerSection[];
   appName: string;
   activePath: string;
 }
 
 export function NavDrawer({
-  primaryItems,
-  adminItems,
-  adminSectionLabel,
+  primaryItems = [],
+  adminItems = [],
+  adminSectionLabel = "Administration",
+  sections,
   appName,
   activePath,
 }: NavDrawerProps) {
@@ -37,6 +44,16 @@ export function NavDrawer({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open]);
 
+  const resolvedSections: NavDrawerSection[] =
+    sections && sections.length > 0
+      ? sections
+      : [
+          ...(primaryItems.length > 0 ? [{ items: primaryItems }] : []),
+          ...(adminItems.length > 0
+            ? [{ label: adminSectionLabel, items: adminItems }]
+            : []),
+        ];
+
   return (
     <>
       <button
@@ -45,9 +62,13 @@ export function NavDrawer({
         aria-expanded={open}
         aria-controls="primary-nav-drawer"
         aria-label={open ? "Close navigation menu" : "Open navigation menu"}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-800 transition-colors hover:bg-slate-100"
+        className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-md border border-slate-300 bg-white text-slate-800 transition-colors hover:bg-slate-100"
       >
-        {open ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
+        {open ? (
+          <X className="h-5 w-5" aria-hidden="true" />
+        ) : (
+          <Menu className="h-5 w-5" aria-hidden="true" />
+        )}
       </button>
 
       {open && (
@@ -86,42 +107,25 @@ export function NavDrawer({
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Close navigation menu"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-700 hover:bg-slate-100"
+                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-slate-200 text-slate-700 hover:bg-slate-100"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
             <div className="flex-1 overflow-y-auto px-3 py-4">
-              <ul className="space-y-1">
-                {primaryItems.map((item) => {
-                  const active = activePath === item.href;
-                  return (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        onClick={() => setOpen(false)}
-                        aria-current={active ? "page" : undefined}
-                        className={`flex items-center rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-                          active
-                            ? "bg-blue-900 text-white"
-                            : "text-slate-800 hover:bg-slate-100"
-                        }`}
-                      >
-                        {item.label}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-
-              {adminItems.length > 0 && (
-                <div className="mt-5 border-t border-slate-200 pt-4">
-                  <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                    {adminSectionLabel}
-                  </p>
+              {resolvedSections.map((section, idx) => (
+                <div
+                  key={section.label ?? `section-${idx}`}
+                  className={idx > 0 ? "mt-5 border-t border-slate-200 pt-4" : ""}
+                >
+                  {section.label && (
+                    <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      {section.label}
+                    </p>
+                  )}
                   <ul className="space-y-1">
-                    {adminItems.map((item) => {
+                    {section.items.map((item) => {
                       const active = activePath === item.href;
                       return (
                         <li key={item.href}>
@@ -142,7 +146,7 @@ export function NavDrawer({
                     })}
                   </ul>
                 </div>
-              )}
+              ))}
             </div>
           </nav>
         </div>

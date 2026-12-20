@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { resolveLLMAdapter } from "@/lib/adapters/llm";
+import { assertPermission, type ActorContext } from "@/modules/identity";
 import {
   computeJobFailureTransition,
   formatPgVectorLiteral,
@@ -202,4 +203,57 @@ export async function processPendingJobs(limit = 10): Promise<ProcessedJobSummar
   }
 
   return summaries;
+}
+
+/**
+ * Resets a FAILED or DEAD_LETTER JobQueue entry back to PENDING for immediate retry.
+ * ADMIN-only with transactional AuditLog entry.
+ */
+export async function retryJobById(actor: ActorContext, jobId: string) {
+  await assertPermission(actor, "catalog:manage");
+
+  return db.$transaction(async (tx) => {
+    const job = await tx.jobQueue.findUnique({ where: { id: jobId } });
+    if (!job) {
+      throw new Error("Job not found.");
+    }
+    if (job.status !== "FAILED" && job.status !== "DEAD_LETTER") {
+      throw new Error(
+        `Only FAILED or DEAD_LETTER jobs may be retried (current status: ${job.status}).`
+      );
+    }
+
+    const updated = await tx.jobQueue.update({
+      where: { id: job.id },
+      data: {
+        status: "PENDING",
+        attempts: 0,
+        lastError: null,
+        lockedAt: null,
+        runAfter: new Date(),
+      },
+    });
+
+    await tx.auditLog.create({
+      data: {
+        actorId: actor.id,
+        actorEmail: actor.email,
+        actorRole: actor.role,
+        action: "GOVERNANCE_TRANSITION",
+        entityType: "JobQueue",
+        entityId: updated.id,
+        divisionId: actor.divisionId,
+        cadre: actor.cadre,
+        reason: `Manual admin retry reset ${job.status} -> PENDING`,
+        metadata: {
+          jobType: job.jobType,
+          queueName: job.queueName,
+          previousStatus: job.status,
+          previousError: job.lastError,
+        },
+      },
+    });
+
+    return updated;
+  });
 }

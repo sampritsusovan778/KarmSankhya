@@ -1,20 +1,26 @@
 export {
+  catalogItemUpsertSchema,
   courseCompleteSchema,
   detectPrerequisiteCycle,
   generateConstraintAwareIdp,
   idpEnrollSchema,
   idpGenerateRequestSchema,
   sunbirdCatalogEventSchema,
+  trainingBatchUpsertSchema,
   type CatalogBatchSummary,
   type CatalogCandidate,
+  type CatalogItemUpsertInput,
   type IdpPlanProposal,
   type PlannedIdpItem,
   type RecommendedNextStep,
   type SunbirdCatalogEvent,
+  type TrainingBatchUpsertInput,
 } from "./domain";
 
 export {
   completeCatalogCourse,
+  createOrUpdateCatalogItem,
+  createOrUpdateTrainingBatch,
   enqueueCatalogReconciliation,
   enrollInIdpCourse,
   generateAndSaveIdp,

@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 export type UserRole = "OFFICIAL" | "TRAINER" | "ADMIN";
 
 /**
@@ -126,6 +128,35 @@ export function evaluateAccess(
 
   return { allowed: true, reason: "Authorized by role and scope" };
 }
+
+export const ADMIN_ROLES = ["OFFICIAL", "TRAINER", "ADMIN"] as const;
+
+export const adminCreateUserSchema = z.object({
+  employeeCode: z.string().trim().min(3).max(40),
+  email: z.string().trim().email().max(160),
+  fullName: z.string().trim().min(2).max(120),
+  fullNameHi: z.string().trim().max(120).optional().nullable(),
+  designation: z.string().trim().min(2).max(120),
+  cadre: z.string().trim().min(2).max(40),
+  divisionId: z.string().min(1),
+  role: z.enum(ADMIN_ROLES),
+  password: z.string().min(10).max(128).optional(),
+  reason: z.string().trim().min(5).max(300),
+});
+
+export const adminUpdateUserSchema = z.object({
+  fullName: z.string().trim().min(2).max(120).optional(),
+  fullNameHi: z.string().trim().max(120).optional().nullable(),
+  designation: z.string().trim().min(2).max(120).optional(),
+  cadre: z.string().trim().min(2).max(40).optional(),
+  divisionId: z.string().min(1).optional(),
+  role: z.enum(ADMIN_ROLES).optional(),
+  isActive: z.boolean().optional(),
+  reason: z.string().trim().min(5).max(300),
+});
+
+export type AdminCreateUserInput = z.infer<typeof adminCreateUserSchema>;
+export type AdminUpdateUserInput = z.infer<typeof adminUpdateUserSchema>;
 
 export function hasRole(actor: Pick<ActorContext, "role">, roles: readonly UserRole[]): boolean {
   return roles.includes(actor.role);

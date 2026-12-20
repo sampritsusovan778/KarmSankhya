@@ -6,7 +6,9 @@ import {
   buildHeatmapMatrix,
   buildPriorityDistribution,
   computeTrainingLift,
+  detectLowMasteryCourses,
   forecastTpacSeatDemand,
+  rankTpacNominationCandidates,
 } from "./domain";
 
 function makeGapItem(overrides: Partial<GapItem> = {}): GapItem {
@@ -218,5 +220,112 @@ describe("analytics domain: Phase 13 statistical aggregators", () => {
     expect(sdrd?.overallAvgLevel).toBe(4);
     expect(sdrd?.cells["STATISTICAL"]).toEqual({ avgLevel: 4, sampleCount: 3 });
     expect(sdrd?.cells["TECHNICAL"]).toBeNull();
+  });
+});
+
+describe("analytics domain: TPAC nomination ranking & course effectiveness", () => {
+  it("ranks candidates by priority + gap - fairness penalty and handles openSeats = 0", () => {
+    const ranked = rankTpacNominationCandidates(
+      [
+        {
+          userId: "u1",
+          fullName: "Ananya Rao",
+          employeeCode: "E1",
+          divisionCode: "NAD",
+          cadre: "ISS",
+          targetLevel: 4,
+          effectiveLevel: 2, // gap 2 -> 40 + 30 - 12 = 58
+          priority: "CRITICAL",
+          recentTpacCount: 1,
+        },
+        {
+          userId: "u2",
+          fullName: "Rohan Kulkarni",
+          employeeCode: "E2",
+          divisionCode: "SDRD",
+          cadre: "SSS",
+          targetLevel: 4,
+          effectiveLevel: 2, // gap 2 -> 40 + 30 - 0 = 70
+          priority: "CRITICAL",
+          recentTpacCount: 0,
+        },
+        {
+          userId: "u3",
+          fullName: "Already Met",
+          employeeCode: "E3",
+          divisionCode: "NAD",
+          cadre: "ISS",
+          targetLevel: 3,
+          effectiveLevel: 3, // gap 0 -> excluded
+          priority: "LOW",
+          recentTpacCount: 0,
+        },
+      ],
+      1
+    );
+
+    expect(ranked).toHaveLength(2);
+    expect(ranked[0]?.userId).toBe("u2");
+    expect(ranked[0]?.score).toBe(70);
+    expect(ranked[0]?.recommendedSeat).toBe(true);
+    expect(ranked[1]?.userId).toBe("u1");
+    expect(ranked[1]?.score).toBe(58);
+    expect(ranked[1]?.recommendedSeat).toBe(false);
+
+    const zeroSeats = rankTpacNominationCandidates(
+      [
+        {
+          userId: "u2",
+          fullName: "Rohan Kulkarni",
+          employeeCode: "E2",
+          divisionCode: "SDRD",
+          cadre: "SSS",
+          targetLevel: 4,
+          effectiveLevel: 2,
+          priority: "CRITICAL",
+          recentTpacCount: 0,
+        },
+      ],
+      0
+    );
+    expect(zeroSeats[0]?.recommendedSeat).toBe(false);
+  });
+
+  it("flags LOW_MASTERY_AFTER_COMPLETION (< 65%), EFFECTIVE, and PENDING_VERIFICATION", () => {
+    const results = detectLowMasteryCourses([
+      {
+        catalogItemId: "c1",
+        externalId: "IGOT-1",
+        courseTitle: "Weak Course",
+        source: "IGOT_KARMAYOGI",
+        competencyCode: "STAT-101",
+        completionCount: 4,
+        verifiedScores: [45, 55],
+      },
+      {
+        catalogItemId: "c2",
+        externalId: "IGOT-2",
+        courseTitle: "Strong Course",
+        source: "IGOT_KARMAYOGI",
+        competencyCode: "TECH-101",
+        completionCount: 3,
+        verifiedScores: [80, 90],
+      },
+      {
+        catalogItemId: "c3",
+        externalId: "IGOT-3",
+        courseTitle: "Unverified Course",
+        source: "NSSTA_TPAC",
+        competencyCode: "DGOV-101",
+        completionCount: 2,
+        verifiedScores: [],
+      },
+    ]);
+
+    expect(results.map((r) => [r.externalId, r.status])).toEqual([
+      ["IGOT-1", "LOW_MASTERY_AFTER_COMPLETION"],
+      ["IGOT-3", "PENDING_VERIFICATION"],
+      ["IGOT-2", "EFFECTIVE"],
+    ]);
   });
 });

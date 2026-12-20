@@ -9,7 +9,9 @@ import {
 import {
   generateConstraintAwareIdp,
   type CatalogCandidate,
+  type CatalogItemUpsertInput,
   type SunbirdCatalogEvent,
+  type TrainingBatchUpsertInput,
 } from "./domain";
 
 function toStringArray(value: unknown): string[] {
@@ -808,4 +810,172 @@ export async function listSyncHistory(actor: ActorContext) {
     }),
   ]);
   return { runs, jobs };
+}
+
+export async function createOrUpdateCatalogItem(
+  actor: ActorContext,
+  input: CatalogItemUpsertInput
+) {
+  await assertPermission(actor, "catalog:manage");
+
+  return db.$transaction(async (tx) => {
+    const competency = await tx.competency.findUnique({
+      where: { id: input.competencyId },
+      select: { id: true, code: true },
+    });
+    if (!competency) {
+      throw new Error("Selected competency not found.");
+    }
+
+    const existing = await tx.catalogItem.findUnique({
+      where: { externalId: input.externalId },
+      select: { id: true },
+    });
+
+    const item = await tx.catalogItem.upsert({
+      where: { externalId: input.externalId },
+      update: {
+        source: input.source,
+        resourceType: input.resourceType,
+        titleEn: input.titleEn,
+        titleHi: input.titleHi ?? input.titleEn,
+        provider: input.provider,
+        description: input.description,
+        durationHours: input.durationHours,
+        difficultyLevel: input.difficultyLevel,
+        deliveryFormat: input.deliveryFormat,
+        resourceUrl: input.resourceUrl ?? null,
+        youtubeVideoId: input.youtubeVideoId ?? null,
+        isActive: true,
+      },
+      create: {
+        externalId: input.externalId,
+        source: input.source,
+        resourceType: input.resourceType,
+        titleEn: input.titleEn,
+        titleHi: input.titleHi ?? input.titleEn,
+        provider: input.provider,
+        description: input.description,
+        durationHours: input.durationHours,
+        difficultyLevel: input.difficultyLevel,
+        deliveryFormat: input.deliveryFormat,
+        resourceUrl: input.resourceUrl ?? null,
+        youtubeVideoId: input.youtubeVideoId ?? null,
+        prerequisiteCodes: [],
+        isActive: true,
+      },
+    });
+
+    await tx.catalogCompetencyMap.upsert({
+      where: {
+        catalogItemId_competencyId: {
+          catalogItemId: item.id,
+          competencyId: competency.id,
+        },
+      },
+      update: {
+        grantsLevel: input.grantsLevel,
+        taxonomyTag: `ADMIN:${competency.code}`,
+      },
+      create: {
+        catalogItemId: item.id,
+        competencyId: competency.id,
+        grantsLevel: input.grantsLevel,
+        taxonomyTag: `ADMIN:${competency.code}`,
+      },
+    });
+
+    await tx.auditLog.create({
+      data: {
+        actorId: actor.id,
+        actorEmail: actor.email,
+        actorRole: actor.role,
+        action: "GOVERNANCE_TRANSITION",
+        entityType: "CatalogItem",
+        entityId: item.id,
+        divisionId: actor.divisionId,
+        cadre: actor.cadre,
+        reason: existing
+          ? `Updated catalog resource ${item.externalId}`
+          : `Published catalog resource ${item.externalId}`,
+        metadata: {
+          source: item.source,
+          resourceType: item.resourceType,
+          competencyCode: competency.code,
+          grantsLevel: input.grantsLevel,
+        },
+      },
+    });
+
+    return item;
+  });
+}
+
+export async function createOrUpdateTrainingBatch(
+  actor: ActorContext,
+  input: TrainingBatchUpsertInput
+) {
+  await assertPermission(actor, "catalog:manage");
+
+  return db.$transaction(async (tx) => {
+    const course = await tx.catalogItem.findUnique({
+      where: { id: input.catalogItemId },
+      select: { id: true, externalId: true },
+    });
+    if (!course) {
+      throw new Error("Referenced catalog course not found.");
+    }
+
+    const existing = await tx.trainingBatch.findUnique({
+      where: { batchCode: input.batchCode },
+      select: { id: true },
+    });
+
+    const batch = await tx.trainingBatch.upsert({
+      where: { batchCode: input.batchCode },
+      update: {
+        catalogItemId: course.id,
+        location: input.location,
+        startDate: new Date(input.startDate),
+        endDate: new Date(input.endDate),
+        seatCapacity: input.seatCapacity,
+        seatsBooked: input.seatsBooked,
+        status: input.status,
+      },
+      create: {
+        catalogItemId: course.id,
+        batchCode: input.batchCode,
+        location: input.location,
+        startDate: new Date(input.startDate),
+        endDate: new Date(input.endDate),
+        seatCapacity: input.seatCapacity,
+        seatsBooked: input.seatsBooked,
+        status: input.status,
+      },
+    });
+
+    await tx.auditLog.create({
+      data: {
+        actorId: actor.id,
+        actorEmail: actor.email,
+        actorRole: actor.role,
+        action: "GOVERNANCE_TRANSITION",
+        entityType: "TrainingBatch",
+        entityId: batch.id,
+        divisionId: actor.divisionId,
+        cadre: actor.cadre,
+        reason: existing
+          ? `Updated TPAC batch ${batch.batchCode}`
+          : `Scheduled TPAC batch ${batch.batchCode}`,
+        metadata: {
+          catalogExternalId: course.externalId,
+          seatCapacity: batch.seatCapacity,
+          seatsBooked: batch.seatsBooked,
+          status: batch.status,
+        },
+      },
+    });
+
+    return batch;
+  });
 }

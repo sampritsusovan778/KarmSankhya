@@ -3,10 +3,26 @@ import { getCurrentSession } from "@/lib/auth/session";
 import { evaluateAccess } from "@/lib/auth/rbac";
 import { MESSAGES } from "@/lib/i18n/messages";
 import { getActiveLocale } from "@/lib/i18n/server";
-import { listRecentAuditLogs } from "@/modules/identity";
+import {
+  listDivisionsForAdmin,
+  listRecentAuditLogs,
+} from "@/modules/identity";
 import { AppShell } from "@/components/app-shell";
+import { AuditFilterBar } from "@/components/audit-filter-bar";
 
-export default async function AuditPage() {
+export default async function AuditPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    action?: string;
+    actorRole?: string;
+    divisionId?: string;
+    entityType?: string;
+    q?: string;
+    from?: string;
+    to?: string;
+  }>;
+}) {
   const session = await getCurrentSession();
   if (!session) {
     redirect("/login");
@@ -19,14 +35,37 @@ export default async function AuditPage() {
   if (!decision.allowed) {
     return (
       <AppShell user={session} locale={locale} activePath="/audit">
-        <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-6 text-sm font-medium text-amber-900">
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-300 bg-amber-50 p-6 text-sm font-medium text-amber-900"
+        >
           {m.accessDenied}
         </div>
       </AppShell>
     );
   }
 
-  const events = await listRecentAuditLogs(session, 100);
+  const params = await searchParams;
+  const actorRole =
+    params.actorRole === "OFFICIAL" ||
+    params.actorRole === "TRAINER" ||
+    params.actorRole === "ADMIN"
+      ? params.actorRole
+      : undefined;
+
+  const [events, divisions] = await Promise.all([
+    listRecentAuditLogs(session, {
+      action: params.action || undefined,
+      actorRole,
+      divisionId: params.divisionId || undefined,
+      entityType: params.entityType || undefined,
+      q: params.q || undefined,
+      from: params.from || undefined,
+      to: params.to || undefined,
+      limit: 250,
+    }),
+    listDivisionsForAdmin(session),
+  ]);
 
   return (
     <AppShell user={session} locale={locale} activePath="/audit">
@@ -34,20 +73,34 @@ export default async function AuditPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">{m.navAudit}</h1>
           <p className="mt-1 text-sm text-slate-600">
-            Append-only immutable record of authentication, access-control, override, and governance events.
+            Append-only immutable record of authentication, access-control, override, and
+            governance events ({events.length} shown).
           </p>
         </div>
 
+        <AuditFilterBar
+          initial={{
+            action: params.action ?? "",
+            actorRole: params.actorRole ?? "",
+            divisionId: params.divisionId ?? "",
+            entityType: params.entityType ?? "",
+            q: params.q ?? "",
+            from: params.from ?? "",
+            to: params.to ?? "",
+          }}
+          divisions={divisions.map((d) => ({ id: d.id, code: d.code }))}
+        />
+
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-            <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+            <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-600">
               <tr>
                 <th scope="col" className="px-4 py-3">Timestamp</th>
                 <th scope="col" className="px-4 py-3">Action</th>
                 <th scope="col" className="px-4 py-3">Actor</th>
                 <th scope="col" className="px-4 py-3">Role</th>
                 <th scope="col" className="px-4 py-3">Entity</th>
-                <th scope="col" className="px-4 py-3">Reason</th>
+                <th scope="col" className="px-4 py-3">Reason &amp; Metadata</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -59,22 +112,38 @@ export default async function AuditPage() {
                 </tr>
               ) : (
                 events.map((ev) => (
-                  <tr key={ev.id} className="hover:bg-slate-50">
-                    <td className="whitespace-nowrap px-4 py-2.5 font-mono text-xs text-slate-600">
-                      {ev.occurredAt.toISOString()}
+                  <tr key={ev.id} className="align-top hover:bg-slate-50">
+                    <td className="whitespace-nowrap px-4 py-2.5 font-mono text-slate-600">
+                      {ev.occurredAt.toISOString().slice(0, 19).replace("T", " ")} UTC
                     </td>
                     <td className="whitespace-nowrap px-4 py-2.5">
-                      <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-800">
+                      <span className="rounded bg-slate-100 px-2 py-0.5 font-mono font-semibold text-slate-800">
                         {ev.action}
                       </span>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-2.5 text-slate-800">{ev.actorEmail ?? "—"}</td>
-                    <td className="whitespace-nowrap px-4 py-2.5 text-slate-600">{ev.actorRole ?? "—"}</td>
-                    <td className="whitespace-nowrap px-4 py-2.5 font-mono text-xs text-slate-600">
+                    <td className="whitespace-nowrap px-4 py-2.5 text-slate-800">
+                      {ev.actorEmail ?? "—"}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-2.5 text-slate-600">
+                      {ev.actorRole ?? "—"}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-2.5 font-mono text-slate-600">
                       {ev.entityType}
                       {ev.entityId ? `:${ev.entityId}` : ""}
                     </td>
-                    <td className="px-4 py-2.5 text-slate-600">{ev.reason ?? "—"}</td>
+                    <td className="px-4 py-2.5 text-slate-700">
+                      <p>{ev.reason ?? "—"}</p>
+                      {ev.metadata !== null && ev.metadata !== undefined && (
+                        <details className="mt-1">
+                          <summary className="cursor-pointer text-[11px] font-medium text-blue-900 hover:underline">
+                            Inspect metadata
+                          </summary>
+                          <pre className="mt-1 max-w-md overflow-x-auto rounded border border-slate-200 bg-slate-50 p-2 font-mono text-[10px] text-slate-800">
+                            {JSON.stringify(ev.metadata, null, 2)}
+                          </pre>
+                        </details>
+                      )}
+                    </td>
                   </tr>
                 ))
               )}

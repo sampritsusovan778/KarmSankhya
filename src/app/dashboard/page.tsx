@@ -13,6 +13,7 @@ import {
 } from "@/modules/analytics";
 import { getUserGapReport, listOfficialsForSelect } from "@/modules/competency";
 import { AppShell } from "@/components/app-shell";
+import { TpacNominationTable } from "@/components/tpac-nomination-table";
 import {
   CohortWeakCompetenciesChart,
   DashboardSectionTabs,
@@ -39,9 +40,10 @@ export default async function DashboardPage({
   const m = MESSAGES[locale];
   const params = await searchParams;
   const isTrainer = session.role === "TRAINER";
-  const canInspectOthers = session.role === "ADMIN" || isTrainer;
+  const isAdmin = session.role === "ADMIN";
+  const canInspectOthers = isAdmin || isTrainer;
   const officials = canInspectOthers ? await listOfficialsForSelect(session) : [];
-  const defaultTrainee = isTrainer
+  const defaultTrainee = canInspectOthers
     ? officials.find((o) => o.role === "OFFICIAL") ?? officials[0]
     : undefined;
   const targetUserId = canInspectOthers
@@ -49,10 +51,10 @@ export default async function DashboardPage({
     : session.id;
 
   const [learner, gapReport, trainer, admin] = await Promise.all([
-    isTrainer ? Promise.resolve(null) : getLearnerDashboardData(session),
+    isTrainer || isAdmin ? Promise.resolve(null) : getLearnerDashboardData(session),
     getUserGapReport(session, targetUserId),
     canInspectOthers ? getTrainerDashboardData(session) : Promise.resolve(null),
-    session.role === "ADMIN" ? getAdminDashboardData(session) : Promise.resolve(null),
+    isAdmin ? getAdminDashboardData(session) : Promise.resolve(null),
   ]);
 
   const { subject, summary } = gapReport;
@@ -65,41 +67,50 @@ export default async function DashboardPage({
   const activeQuestions =
     trainer?.questionsByStatus.find((q) => q.status === "ACTIVE")?.count ?? 0;
 
-  const tabs: DashboardTabItem[] = isTrainer
+  const tabs: DashboardTabItem[] = isAdmin && admin
     ? [
-        { id: "overview", label: "Faculty Overview" },
+        { id: "overview", label: "Command Overview" },
         {
           id: "analytics",
-          label: "Trainer Operations",
-          badge: `${draftQuestions} draft${draftQuestions === 1 ? "" : "s"}`,
+          label: "Workforce Intelligence",
+          badge: `${admin.totalOfficials} officials`,
         },
         {
-          id: "gaps",
-          label: "Trainee Gap Inspector",
-          badge: `${summary.gapCount} gap${summary.gapCount === 1 ? "" : "s"}`,
+          id: "operations",
+          label: "Academy Operations",
+          badge: `${admin.pendingGovernanceCount} pending`,
+        },
+        {
+          id: "inspect-official",
+          label: "Official Gap Inspector",
         },
       ]
-    : [
-        { id: "overview", label: "Overview" },
-        {
-          id: "gaps",
-          label: "Gaps & Diagnostics",
-          badge: `${summary.gapCount} gap${summary.gapCount === 1 ? "" : "s"}`,
-        },
-        ...(trainer || admin
-          ? [
-              {
-                id: "analytics",
-                label: "Workforce Analytics",
-                badge: admin ? `${admin.totalOfficials} officials` : undefined,
-              },
-            ]
-          : []),
-        {
-          id: "activity",
-          label: "Recent Activity",
-        },
-      ];
+    : isTrainer
+      ? [
+          { id: "overview", label: "Faculty Overview" },
+          {
+            id: "analytics",
+            label: "Trainer Operations",
+            badge: `${draftQuestions} draft${draftQuestions === 1 ? "" : "s"}`,
+          },
+          {
+            id: "gaps",
+            label: "Trainee Gap Inspector",
+            badge: `${summary.gapCount} gap${summary.gapCount === 1 ? "" : "s"}`,
+          },
+        ]
+      : [
+          { id: "overview", label: "Overview" },
+          {
+            id: "gaps",
+            label: "Gaps & Diagnostics",
+            badge: `${summary.gapCount} gap${summary.gapCount === 1 ? "" : "s"}`,
+          },
+          {
+            id: "activity",
+            label: "Recent Activity",
+          },
+        ];
 
   return (
     <AppShell user={session} locale={locale} activePath="/dashboard">
@@ -121,7 +132,28 @@ export default async function DashboardPage({
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              {isTrainer ? (
+              {isAdmin ? (
+                <>
+                  <Link
+                    href="/admin/users"
+                    className="rounded-md bg-blue-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-950"
+                  >
+                    {m.navWorkforceDirectory}
+                  </Link>
+                  <Link
+                    href="/assessments/review"
+                    className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                  >
+                    {m.navSmeIntegrityAudit}
+                  </Link>
+                  <Link
+                    href="/catalog/sync"
+                    className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                  >
+                    {m.navSyncJobs}
+                  </Link>
+                </>
+              ) : isTrainer ? (
                 <>
                   <Link
                     href="/assessments"
@@ -167,7 +199,77 @@ export default async function DashboardPage({
             </div>
           </div>
 
-          {isTrainer && trainer ? (
+          {isAdmin && admin ? (
+            <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-slate-100 pt-5 sm:grid-cols-3 lg:grid-cols-5">
+              <Link
+                href="/admin/users"
+                className="rounded-md border border-slate-200 bg-slate-50 p-3 transition-colors hover:border-blue-800"
+              >
+                <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                  Active Officials →
+                </dt>
+                <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-slate-900">
+                  {admin.totalOfficials}
+                </dd>
+              </Link>
+              <Link
+                href="/competencies"
+                className="rounded-md border border-slate-200 bg-slate-50 p-3 transition-colors hover:border-blue-800"
+              >
+                <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                  Evidence Ledger Entries →
+                </dt>
+                <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-blue-900">
+                  {admin.totalEvidenceRows}
+                </dd>
+              </Link>
+              <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3">
+                <dt className="text-[11px] font-semibold uppercase tracking-wide text-emerald-900">
+                  Pre/Post Training Lift
+                </dt>
+                <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-emerald-800">
+                  {admin.lift.avgLiftLevels >= 0 ? "+" : ""}
+                  {admin.lift.avgLiftLevels}L
+                </dd>
+                <dd className="text-[10px] text-emerald-900">
+                  {admin.lift.pairedObservations} paired obs.
+                </dd>
+              </div>
+              <Link
+                href="/assessments/review"
+                className="rounded-md border border-amber-200 bg-amber-50 p-3 transition-colors hover:border-amber-500"
+              >
+                <dt className="text-[11px] font-semibold uppercase tracking-wide text-amber-900">
+                  Pending Governance Queue →
+                </dt>
+                <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-amber-900">
+                  {admin.pendingGovernanceCount}
+                </dd>
+                <dd className="text-[10px] text-amber-900">
+                  {admin.draftQuestionsCount} draft · {admin.flaggedAttemptsCount} flagged
+                </dd>
+              </Link>
+              <Link
+                href="/catalog/sync"
+                className={`rounded-md border p-3 transition-colors hover:border-red-500 ${
+                  admin.failedJobsCount > 0
+                    ? "border-red-200 bg-red-50"
+                    : "border-slate-200 bg-slate-50"
+                }`}
+              >
+                <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-700">
+                  Failed / Dead-Letter Jobs →
+                </dt>
+                <dd
+                  className={`mt-1 font-mono text-2xl font-bold tabular-nums ${
+                    admin.failedJobsCount > 0 ? "text-red-800" : "text-slate-900"
+                  }`}
+                >
+                  {admin.failedJobsCount}
+                </dd>
+              </Link>
+            </dl>
+          ) : isTrainer && trainer ? (
             <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-slate-100 pt-5 sm:grid-cols-3 lg:grid-cols-5">
               <div className="rounded-md border border-amber-200 bg-amber-50 p-3">
                 <dt className="text-[11px] font-semibold uppercase tracking-wide text-amber-900">
@@ -261,9 +363,11 @@ export default async function DashboardPage({
         <div className="flex flex-col gap-8">
         {/* ===== SECTION: GAPS & DIAGNOSTICS ===== */}
         <section
-          id="gaps"
+          id={isAdmin ? "inspect-official" : "gaps"}
           aria-labelledby="gaps-heading"
-          className={`scroll-mt-16 space-y-5 ${isTrainer ? "order-2 border-t border-slate-200 pt-8" : "order-1"}`}
+          className={`scroll-mt-16 space-y-5 ${
+            isTrainer || isAdmin ? "order-3 border-t border-slate-200 pt-8" : "order-1"
+          }`}
         >
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
@@ -346,7 +450,7 @@ export default async function DashboardPage({
           <section
             id="analytics"
             aria-labelledby="analytics-heading"
-            className={`scroll-mt-16 space-y-6 ${isTrainer ? "order-1" : "order-2 border-t border-slate-200 pt-8"}`}
+            className={`scroll-mt-16 space-y-6 ${isTrainer || isAdmin ? "order-1" : "order-2 border-t border-slate-200 pt-8"}`}
           >
             <div>
               <h2
@@ -410,67 +514,82 @@ export default async function DashboardPage({
 
                 <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
                   <TpacCapacityChart rows={admin.tpacForecast} />
+                  <TpacNominationTable
+                    rows={admin.tpacForecast}
+                    rankingsByBatch={admin.tpacNominationRankings}
+                  />
+                </div>
 
-                  <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-                    <div className="border-b border-slate-200 px-4 py-3">
-                      <h4 className="text-sm font-bold text-slate-900">
-                        TPAC Seat Demand Forecast Table
-                      </h4>
-                    </div>
-                    <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-                      <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-600">
+                {/* Course Effectiveness / High-Completion Low-Mastery Table */}
+                <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                  <div className="border-b border-slate-200 px-4 py-3">
+                    <h4 className="text-sm font-bold text-slate-900">
+                      Course Effectiveness (High-Completion / Low-Mastery Monitor)
+                    </h4>
+                    <p className="text-xs text-slate-600">
+                      Flags completed courses where subsequent verified diagnostic mastery averages below 65%.
+                    </p>
+                  </div>
+                  <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+                    <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-600">
+                      <tr>
+                        <th scope="col" className="px-4 py-2.5">Course</th>
+                        <th scope="col" className="px-4 py-2.5">Source</th>
+                        <th scope="col" className="px-4 py-2.5">Competency</th>
+                        <th scope="col" className="px-4 py-2.5 text-right">Completions</th>
+                        <th scope="col" className="px-4 py-2.5 text-right">Avg Post Mastery</th>
+                        <th scope="col" className="px-4 py-2.5">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {admin.courseEffectiveness.length === 0 ? (
                         <tr>
-                          <th scope="col" className="px-4 py-2.5">Batch</th>
-                          <th scope="col" className="px-4 py-2.5">Competency</th>
-                          <th scope="col" className="px-4 py-2.5 text-right">Open Seats</th>
-                          <th scope="col" className="px-4 py-2.5 text-right">Demand</th>
-                          <th scope="col" className="px-4 py-2.5 text-right">Shortfall</th>
+                          <td colSpan={6} className="px-4 py-8 text-center text-slate-600">
+                            No completed courses recorded yet.
+                          </td>
                         </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {admin.tpacForecast.length === 0 ? (
-                          <tr>
-                            <td colSpan={5} className="px-4 py-8 text-center text-slate-600">
-                              No upcoming TPAC batches configured.
+                      ) : (
+                        admin.courseEffectiveness.map((c) => (
+                          <tr key={c.catalogItemId} className="hover:bg-slate-50">
+                            <td className="px-4 py-2.5 font-semibold text-slate-900">
+                              {c.courseTitle}
                             </td>
-                          </tr>
-                        ) : (
-                          admin.tpacForecast.map((row) => (
-                            <tr key={row.batchCode} className="hover:bg-slate-50">
-                              <td className="px-4 py-2.5">
-                                <p className="font-mono font-semibold text-slate-900">
-                                  {row.batchCode}
-                                </p>
-                                <p className="text-[11px] text-slate-600">{row.courseTitle}</p>
-                              </td>
-                              <td className="px-4 py-2.5 font-mono text-slate-700">
-                                {row.competencyCode}
-                              </td>
-                              <td className="px-4 py-2.5 text-right font-mono tabular-nums text-slate-800">
-                                {row.openSeats} / {row.seatCapacity}
-                              </td>
-                              <td className="px-4 py-2.5 text-right font-mono tabular-nums text-slate-800">
-                                {row.estimatedDemand}
-                              </td>
-                              <td
-                                className={`px-4 py-2.5 text-right font-mono font-bold tabular-nums ${
-                                  row.shortfall > 0 ? "text-red-800" : "text-emerald-800"
+                            <td className="px-4 py-2.5 font-mono text-slate-600">{c.source}</td>
+                            <td className="px-4 py-2.5 font-mono text-slate-700">
+                              {c.competencyCode}
+                            </td>
+                            <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                              {c.completionCount}
+                            </td>
+                            <td className="px-4 py-2.5 text-right font-mono font-bold tabular-nums">
+                              {c.avgPostMasteryPercent !== null
+                                ? `${c.avgPostMasteryPercent}% (${c.verifiedAttemptCount})`
+                                : "—"}
+                            </td>
+                            <td className="px-4 py-2.5">
+                              <span
+                                className={`inline-flex rounded border px-2 py-0.5 font-mono text-[10px] font-bold ${
+                                  c.status === "LOW_MASTERY_AFTER_COMPLETION"
+                                    ? "border-red-200 bg-red-50 text-red-800"
+                                    : c.status === "EFFECTIVE"
+                                      ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                                      : "border-amber-200 bg-amber-50 text-amber-900"
                                 }`}
                               >
-                                {row.shortfall}
-                              </td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
+                                {c.status}
+                              </span>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             )}
 
             {trainer && (
-              <div className="space-y-4">
+              <div id="operations" className="scroll-mt-16 space-y-4">
                 <h3 className="text-sm font-bold uppercase tracking-wide text-slate-700">
                   Trainer Operations &amp; Question Bank Governance
                 </h3>
@@ -588,7 +707,7 @@ export default async function DashboardPage({
         )}
 
         {/* ===== SECTION: RECENT ACTIVITY & QUICK NAVIGATION ===== */}
-        {!isTrainer && learner && (
+        {!isTrainer && !isAdmin && learner && (
         <section
           id="activity"
           aria-labelledby="activity-heading"

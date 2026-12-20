@@ -326,3 +326,177 @@ export function buildHeatmapMatrix(
     rows,
   };
 }
+
+export type NominationPriority = "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
+
+const NOMINATION_PRIORITY_WEIGHT: Record<NominationPriority, number> = {
+  CRITICAL: 40,
+  HIGH: 30,
+  MEDIUM: 20,
+  LOW: 10,
+};
+
+export interface TpacNominationCandidateInput {
+  userId: string;
+  fullName: string;
+  employeeCode: string;
+  divisionCode: string;
+  cadre: string;
+  targetLevel: number;
+  effectiveLevel: number | null;
+  priority: NominationPriority;
+  recentTpacCount: number;
+}
+
+export interface RankedTpacNominee {
+  rank: number;
+  userId: string;
+  fullName: string;
+  employeeCode: string;
+  divisionCode: string;
+  cadre: string;
+  gapLevels: number;
+  priority: NominationPriority;
+  recentTpacCount: number;
+  score: number;
+  reason: string;
+  recommendedSeat: boolean;
+}
+
+/**
+ * Deterministic TPAC nomination ranking formula:
+ * score = priorityWeight + (gapLevels * 15) - (recentTpacCount * 12)
+ * Tie-break: higher gapLevels, fewer recentTpacCount, alphabetical fullName.
+ */
+export function rankTpacNominationCandidates(
+  candidates: readonly TpacNominationCandidateInput[],
+  openSeats: number
+): RankedTpacNominee[] {
+  const safeOpenSeats = Math.max(0, Math.floor(openSeats));
+
+  const scored = candidates
+    .map((c) => {
+      const gapLevels = Math.max(0, c.targetLevel - (c.effectiveLevel ?? 0));
+      if (gapLevels === 0) return null;
+      const priorityPts = NOMINATION_PRIORITY_WEIGHT[c.priority];
+      const gapPts = gapLevels * 15;
+      const fairnessPenalty = Math.max(0, c.recentTpacCount) * 12;
+      const score = priorityPts + gapPts - fairnessPenalty;
+
+      const reasonParts = [
+        `${c.priority} gap (${gapLevels}L)`,
+        c.effectiveLevel === null ? "unverified baseline" : `L${c.effectiveLevel}→L${c.targetLevel}`,
+      ];
+      if (c.recentTpacCount > 0) {
+        reasonParts.push(`${c.recentTpacCount} recent TPAC (−${fairnessPenalty} fairness)`);
+      }
+
+      return {
+        userId: c.userId,
+        fullName: c.fullName,
+        employeeCode: c.employeeCode,
+        divisionCode: c.divisionCode,
+        cadre: c.cadre,
+        gapLevels,
+        priority: c.priority,
+        recentTpacCount: c.recentTpacCount,
+        score,
+        reason: reasonParts.join(" · "),
+      };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null)
+    .sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      if (b.gapLevels !== a.gapLevels) return b.gapLevels - a.gapLevels;
+      if (a.recentTpacCount !== b.recentTpacCount) return a.recentTpacCount - b.recentTpacCount;
+      return a.fullName.localeCompare(b.fullName);
+    });
+
+  return scored.map((item, idx) => ({
+    ...item,
+    rank: idx + 1,
+    recommendedSeat: idx < safeOpenSeats,
+  }));
+}
+
+export type CourseEffectivenessFlag =
+  | "LOW_MASTERY_AFTER_COMPLETION"
+  | "EFFECTIVE"
+  | "PENDING_VERIFICATION";
+
+export interface CourseEffectivenessInput {
+  catalogItemId: string;
+  externalId: string;
+  courseTitle: string;
+  source: string;
+  competencyCode: string;
+  completionCount: number;
+  verifiedScores: number[];
+}
+
+export interface CourseEffectivenessRow {
+  catalogItemId: string;
+  externalId: string;
+  courseTitle: string;
+  source: string;
+  competencyCode: string;
+  completionCount: number;
+  verifiedAttemptCount: number;
+  avgPostMasteryPercent: number | null;
+  status: CourseEffectivenessFlag;
+}
+
+/**
+ * Identifies courses with completions where subsequent verified diagnostic/exam
+ * mastery averages below 65% (LOW_MASTERY_AFTER_COMPLETION).
+ */
+export function detectLowMasteryCourses(
+  rows: readonly CourseEffectivenessInput[]
+): CourseEffectivenessRow[] {
+  const rankWeight: Record<CourseEffectivenessFlag, number> = {
+    LOW_MASTERY_AFTER_COMPLETION: 0,
+    PENDING_VERIFICATION: 1,
+    EFFECTIVE: 2,
+  };
+
+  return rows
+    .filter((r) => r.completionCount > 0)
+    .map((r) => {
+      const count = r.verifiedScores.length;
+      if (count === 0) {
+        return {
+          catalogItemId: r.catalogItemId,
+          externalId: r.externalId,
+          courseTitle: r.courseTitle,
+          source: r.source,
+          competencyCode: r.competencyCode,
+          completionCount: r.completionCount,
+          verifiedAttemptCount: 0,
+          avgPostMasteryPercent: null,
+          status: "PENDING_VERIFICATION" as const,
+        };
+      }
+      const avg = Number(
+        (r.verifiedScores.reduce((s, n) => s + n, 0) / count).toFixed(1)
+      );
+      return {
+        catalogItemId: r.catalogItemId,
+        externalId: r.externalId,
+        courseTitle: r.courseTitle,
+        source: r.source,
+        competencyCode: r.competencyCode,
+        completionCount: r.completionCount,
+        verifiedAttemptCount: count,
+        avgPostMasteryPercent: avg,
+        status: avg < 65 ? ("LOW_MASTERY_AFTER_COMPLETION" as const) : ("EFFECTIVE" as const),
+      };
+    })
+    .sort((a, b) => {
+      const diff = rankWeight[a.status] - rankWeight[b.status];
+      if (diff !== 0) return diff;
+      if (a.avgPostMasteryPercent !== null && b.avgPostMasteryPercent !== null) {
+        return a.avgPostMasteryPercent - b.avgPostMasteryPercent;
+      }
+      return b.completionCount - a.completionCount;
+    });
+}

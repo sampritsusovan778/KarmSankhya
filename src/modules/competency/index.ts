@@ -23,6 +23,7 @@ export {
 export {
   appendCompetencyEvidence,
   commitHrmsImport,
+  deleteRoleBenchmark,
   getUserCompetencyMatrix,
   listCompetencyOntology,
   listOfficialsForSelect,

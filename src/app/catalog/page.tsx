@@ -3,8 +3,10 @@ import { redirect } from "next/navigation";
 import { getCurrentSession } from "@/lib/auth/session";
 import { MESSAGES } from "@/lib/i18n/messages";
 import { getActiveLocale } from "@/lib/i18n/server";
-import { listLibraryResources } from "@/modules/catalog-igot";
+import { listCatalogItems, listLibraryResources } from "@/modules/catalog-igot";
+import { listCompetencyOntology } from "@/modules/competency";
 import { AppShell } from "@/components/app-shell";
+import { AdminCatalogModal } from "@/components/admin-catalog-modal";
 import { LibraryBrowser } from "@/components/library-browser";
 
 export default async function CatalogLibraryPage({
@@ -22,12 +24,17 @@ export default async function CatalogLibraryPage({
   const tab =
     tabRaw === "courses" || tabRaw === "lectures" || tabRaw === "materials" ? tabRaw : "all";
 
-  const { resources, competencies } = await listLibraryResources(session, {
-    tab,
-    competency: params.competency,
-    q: params.q,
-    item: params.item,
-  });
+  const isAdmin = session.role === "ADMIN";
+  const [{ resources, competencies }, ontology, allCourses] = await Promise.all([
+    listLibraryResources(session, {
+      tab,
+      competency: params.competency,
+      q: params.q,
+      item: params.item,
+    }),
+    isAdmin ? listCompetencyOntology(session) : Promise.resolve([]),
+    isAdmin ? listCatalogItems(session) : Promise.resolve([]),
+  ]);
 
   return (
     <AppShell user={session} locale={locale} activePath="/catalog">
@@ -42,20 +49,36 @@ export default async function CatalogLibraryPage({
               video lectures, open-access manuals, and approved trainer materials.
             </p>
           </div>
-          <div className="flex gap-2">
-            {session.role === "ADMIN" && (
-              <Link
-                href="/catalog/sync"
-                className="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100"
-              >
-                {m.actionSyncConsole}
-              </Link>
+          <div className="flex flex-wrap gap-2">
+            {isAdmin && (
+              <>
+                <AdminCatalogModal
+                  competencies={ontology.map((c) => ({
+                    id: c.id,
+                    code: c.code,
+                    nameEn: c.nameEn,
+                  }))}
+                  courses={allCourses
+                    .filter((c) => c.resourceType === "COURSE" || c.resourceType === "TPAC_BATCH")
+                    .map((c) => ({
+                      id: c.id,
+                      externalId: c.externalId,
+                      titleEn: c.titleEn,
+                    }))}
+                />
+                <Link
+                  href="/catalog/sync"
+                  className="rounded border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                >
+                  {m.actionSyncConsole}
+                </Link>
+              </>
             )}
             <Link
               href="/idp"
-              className="rounded bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-950"
+              className="rounded border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100"
             >
-              {m.actionOpenIdp}
+              {isAdmin ? m.navTraineeIdpOversight : m.actionOpenIdp}
             </Link>
           </div>
         </div>

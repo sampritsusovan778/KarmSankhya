@@ -31,10 +31,9 @@ export default async function CompetenciesPage({
 
   const isStaff = session.role === "ADMIN" || session.role === "TRAINER";
   const officials = isStaff ? await listOfficialsForSelect(session) : [];
-  const defaultTrainee =
-    session.role === "TRAINER"
-      ? officials.find((o) => o.role === "OFFICIAL") ?? officials[0]
-      : undefined;
+  const defaultTrainee = isStaff
+    ? officials.find((o) => o.role === "OFFICIAL") ?? officials[0]
+    : undefined;
 
   const targetUserId = isStaff
     ? (params.userId ?? defaultTrainee?.id ?? session.id)
@@ -117,6 +116,33 @@ export default async function CompetenciesPage({
             )}
           </div>
         </div>
+
+        {session.role === "ADMIN" && (
+          <nav
+            aria-label="Competency governance tabs"
+            className="flex flex-wrap gap-1 border-b border-slate-200"
+          >
+            <Link
+              href="/competencies"
+              aria-current="page"
+              className="border-b-2 border-blue-900 px-4 py-2 text-sm font-semibold text-blue-900"
+            >
+              Competency Matrix
+            </Link>
+            <Link
+              href="/competencies/benchmarks"
+              className="border-b-2 border-transparent px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-900"
+            >
+              Role Benchmarks
+            </Link>
+            <Link
+              href="/competencies/import"
+              className="border-b-2 border-transparent px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-900"
+            >
+              HRMS Import
+            </Link>
+          </nav>
+        )}
 
         {(session.role === "ADMIN" || session.role === "TRAINER") && (
           <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-3">

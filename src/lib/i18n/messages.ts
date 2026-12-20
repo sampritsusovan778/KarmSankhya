@@ -21,6 +21,17 @@ export interface Messages {
   navMaterialStudio: string;
   navSmeReview: string;
   navIdpVerification: string;
+  navGroupIntelligence: string;
+  navGroupContent: string;
+  navGroupSystem: string;
+  navCommandOverview: string;
+  navWorkforceDirectory: string;
+  navBenchmarksImport: string;
+  navLibraryBatches: string;
+  navSmeIntegrityAudit: string;
+  navMaterialStudioShort: string;
+  navTraineeIdpOversight: string;
+  navSyncJobs: string;
   headingSyncConsole: string;
   headingCompetencies: string;
   timelineHeading: string;
@@ -68,6 +79,17 @@ export const MESSAGES: Record<Locale, Messages> = {
     navMaterialStudio: "Material & MCQ Studio",
     navSmeReview: "SME Review & Integrity",
     navIdpVerification: "Trainee IDP Verification",
+    navGroupIntelligence: "Intelligence",
+    navGroupContent: "Content & Delivery",
+    navGroupSystem: "System & Compliance",
+    navCommandOverview: "Command Overview",
+    navWorkforceDirectory: "Workforce Directory",
+    navBenchmarksImport: "Benchmarks & Import",
+    navLibraryBatches: "Library & TPAC Batches",
+    navSmeIntegrityAudit: "SME & Integrity Audit",
+    navMaterialStudioShort: "Material Studio",
+    navTraineeIdpOversight: "Trainee IDP Oversight",
+    navSyncJobs: "iGOT Sync & Jobs",
     headingSyncConsole: "iGOT Sync & Job Queue Console",
     headingCompetencies: "FRAC Matrix & Evidence Ledger",
     timelineHeading: "Timeline",
@@ -113,6 +135,17 @@ export const MESSAGES: Record<Locale, Messages> = {
     navMaterialStudio: "सामग्री एवं MCQ स्टूडियो",
     navSmeReview: "SME समीक्षा एवं अखंडता",
     navIdpVerification: "प्रशिक्षु IDP सत्यापन",
+    navGroupIntelligence: "बुद्धिमत्ता",
+    navGroupContent: "सामग्री एवं वितरण",
+    navGroupSystem: "प्रणाली एवं अनुपालन",
+    navCommandOverview: "कमांड अवलोकन",
+    navWorkforceDirectory: "कार्यबल निर्देशिका",
+    navBenchmarksImport: "मानक एवं आयात",
+    navLibraryBatches: "पुस्तकालय एवं TPAC बैच",
+    navSmeIntegrityAudit: "SME एवं अखंडता ऑडिट",
+    navMaterialStudioShort: "सामग्री स्टूडियो",
+    navTraineeIdpOversight: "प्रशिक्षु IDP निगरानी",
+    navSyncJobs: "iGOT सिंक एवं जॉब्स",
     headingSyncConsole: "iGOT सिंक एवं जॉब कतार कंसोल",
     headingCompetencies: "FRAC दक्षता मैट्रिक्स एवं साक्ष्य बही",
     timelineHeading: "समयरेखा",

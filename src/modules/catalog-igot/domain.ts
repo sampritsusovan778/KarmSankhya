@@ -403,3 +403,61 @@ export const courseCompleteSchema = z.object({
   idpItemId: z.string().min(1).optional(),
   targetUserId: z.string().min(1).optional(),
 });
+
+export const catalogItemUpsertSchema = z
+  .object({
+    externalId: z.string().trim().min(3).max(80),
+    source: z.enum(["IGOT_KARMAYOGI", "NSSTA_TPAC", "OPEN_SOURCE", "YOUTUBE_LECTURE"]),
+    resourceType: z.enum(["COURSE", "TPAC_BATCH", "LECTURE_VIDEO", "STUDY_MATERIAL"]),
+    titleEn: z.string().trim().min(3).max(200),
+    titleHi: z.string().trim().min(1).max(200).optional(),
+    provider: z.string().trim().min(2).max(160),
+    description: z.string().trim().min(5).max(1000),
+    durationHours: z.number().min(0.25).max(200),
+    difficultyLevel: z.number().int().min(1).max(5),
+    deliveryFormat: z.string().trim().min(2).max(60).default("SELF_PACED"),
+    resourceUrl: z.string().trim().url().optional().nullable(),
+    youtubeVideoId: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9_-]{6,20}$/, "Invalid YouTube video ID format")
+      .optional()
+      .nullable(),
+    competencyId: z.string().min(1),
+    grantsLevel: z.number().int().min(1).max(5),
+  })
+  .refine(
+    (data) =>
+      data.resourceType !== "LECTURE_VIDEO" ||
+      Boolean(data.youtubeVideoId || data.resourceUrl),
+    {
+      message: "LECTURE_VIDEO requires either youtubeVideoId or resourceUrl.",
+      path: ["youtubeVideoId"],
+    }
+  );
+
+export const trainingBatchUpsertSchema = z
+  .object({
+    catalogItemId: z.string().min(1),
+    batchCode: z.string().trim().min(3).max(64),
+    location: z.string().trim().min(2).max(160),
+    startDate: z.string().min(1),
+    endDate: z.string().min(1),
+    seatCapacity: z.number().int().min(1).max(1000),
+    seatsBooked: z.number().int().min(0).max(1000).default(0),
+    status: z.enum(["OPEN", "WAITLIST", "CLOSED", "COMPLETED"]).default("OPEN"),
+  })
+  .refine(
+    (d) => new Date(d.startDate).getTime() < new Date(d.endDate).getTime(),
+    {
+      message: "startDate must be strictly before endDate.",
+      path: ["endDate"],
+    }
+  )
+  .refine((d) => d.seatsBooked <= d.seatCapacity, {
+    message: "seatsBooked cannot exceed seatCapacity.",
+    path: ["seatsBooked"],
+  });
+
+export type CatalogItemUpsertInput = z.infer<typeof catalogItemUpsertSchema>;
+export type TrainingBatchUpsertInput = z.infer<typeof trainingBatchUpsertSchema>;

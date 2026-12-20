@@ -21,10 +21,9 @@ export default async function IdpPage({
   const params = await searchParams;
   const isStaff = session.role === "TRAINER" || session.role === "ADMIN";
   const officials = isStaff ? await listOfficialsForSelect(session) : [];
-  const defaultTrainee =
-    session.role === "TRAINER"
-      ? officials.find((o) => o.role === "OFFICIAL") ?? officials[0]
-      : undefined;
+  const defaultTrainee = isStaff
+    ? officials.find((o) => o.role === "OFFICIAL") ?? officials[0]
+    : undefined;
   const targetUserId = isStaff
     ? (params.userId ?? defaultTrainee?.id ?? session.id)
     : session.id;

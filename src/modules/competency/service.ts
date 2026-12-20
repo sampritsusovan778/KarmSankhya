@@ -358,6 +358,46 @@ export async function upsertRoleBenchmark(
   });
 }
 
+export async function deleteRoleBenchmark(actor: ActorContext, benchmarkId: string) {
+  await assertPermission(actor, "competency:manage");
+
+  return db.$transaction(async (tx) => {
+    const existing = await tx.roleBenchmark.findUnique({
+      where: { id: benchmarkId },
+      include: { competency: { select: { code: true } } },
+    });
+    if (!existing) {
+      throw new Error("Role benchmark not found.");
+    }
+
+    await tx.roleBenchmark.delete({ where: { id: existing.id } });
+
+    await tx.auditLog.create({
+      data: {
+        actorId: actor.id,
+        actorEmail: actor.email,
+        actorRole: actor.role,
+        action: "GOVERNANCE_TRANSITION",
+        entityType: "RoleBenchmark",
+        entityId: existing.id,
+        divisionId: actor.divisionId,
+        cadre: existing.cadre,
+        reason: `Deleted role benchmark ${existing.designation} (${existing.cadre}) -> ${existing.competency.code}`,
+        metadata: {
+          designation: existing.designation,
+          cadre: existing.cadre,
+          divisionCode: existing.divisionCode,
+          kind: existing.kind,
+          competencyCode: existing.competency.code,
+          targetLevel: existing.targetLevel,
+        },
+      },
+    });
+
+    return { deletedId: existing.id };
+  });
+}
+
 /**
  * Appends an immutable evidence entry to the Competency Evidence Ledger via API.
  * Strictly blocks direct API writes for DIAGNOSTIC, COURSE_COMPLETION, and HRMS_BASELINE

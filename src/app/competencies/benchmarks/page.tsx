@@ -6,6 +6,7 @@ import { MESSAGES } from "@/lib/i18n/messages";
 import { getActiveLocale } from "@/lib/i18n/server";
 import { listCompetencyOntology, listRoleBenchmarks } from "@/modules/competency";
 import { AppShell } from "@/components/app-shell";
+import { BenchmarkDeleteButton } from "@/components/benchmark-delete-button";
 import { BenchmarkForm } from "@/components/benchmark-form";
 
 export default async function BenchmarksPage() {
@@ -17,8 +18,11 @@ export default async function BenchmarksPage() {
 
   if (!evaluateAccess(session, "competency:manage").allowed) {
     return (
-      <AppShell user={session} locale={locale} activePath="/competencies">
-        <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-6 text-sm font-medium text-amber-900">
+      <AppShell user={session} locale={locale} activePath="/competencies/benchmarks">
+        <div
+          role="alert"
+          className="rounded-lg border border-amber-300 bg-amber-50 p-6 text-sm font-medium text-amber-900"
+        >
           {m.accessDenied}
         </div>
       </AppShell>
@@ -31,24 +35,42 @@ export default async function BenchmarksPage() {
   ]);
 
   return (
-    <AppShell user={session} locale={locale} activePath="/competencies">
+    <AppShell user={session} locale={locale} activePath="/competencies/benchmarks">
       <div className="space-y-6">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Role &amp; Cadre Benchmarks
-            </h1>
-            <p className="mt-1 text-sm text-slate-600">
-              Configure target proficiency levels for current roles, career progression, and divisional mandates.
-            </p>
-          </div>
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            Role &amp; Cadre Benchmarks
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Configure target proficiency levels for current roles, career progression, and
+            divisional mandates.
+          </p>
+        </div>
+
+        <nav
+          aria-label="Competency governance tabs"
+          className="flex flex-wrap gap-1 border-b border-slate-200"
+        >
           <Link
             href="/competencies"
-            className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+            className="border-b-2 border-transparent px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-900"
           >
-            Back to Matrix
+            Competency Matrix
           </Link>
-        </div>
+          <Link
+            href="/competencies/benchmarks"
+            aria-current="page"
+            className="border-b-2 border-blue-900 px-4 py-2 text-sm font-semibold text-blue-900"
+          >
+            Role Benchmarks
+          </Link>
+          <Link
+            href="/competencies/import"
+            className="border-b-2 border-transparent px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-900"
+          >
+            HRMS Import
+          </Link>
+        </nav>
 
         <BenchmarkForm
           competencies={competencies.map((c) => ({
@@ -68,22 +90,41 @@ export default async function BenchmarksPage() {
                 <th scope="col" className="px-4 py-3">Lens</th>
                 <th scope="col" className="px-4 py-3">Competency</th>
                 <th scope="col" className="px-4 py-3">Target</th>
+                <th scope="col" className="px-4 py-3 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {benchmarks.map((bm) => (
-                <tr key={bm.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-2.5 font-medium text-slate-900">{bm.designation}</td>
-                  <td className="px-4 py-2.5 text-slate-700">{bm.cadre}</td>
-                  <td className="px-4 py-2.5 font-mono text-xs text-slate-600">{bm.divisionCode ?? "ALL"}</td>
-                  <td className="px-4 py-2.5 text-xs text-slate-700">{bm.kind}</td>
-                  <td className="px-4 py-2.5 text-slate-800">
-                    <span className="font-mono text-xs font-semibold">{bm.competency.code}</span>{" "}
-                    {bm.competency.nameEn}
+              {benchmarks.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-8 text-center text-xs text-slate-500">
+                    No role benchmarks configured yet.
                   </td>
-                  <td className="px-4 py-2.5 font-mono font-bold text-slate-900">L{bm.targetLevel}</td>
                 </tr>
-              ))}
+              ) : (
+                benchmarks.map((bm) => (
+                  <tr key={bm.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-2.5 font-medium text-slate-900">{bm.designation}</td>
+                    <td className="px-4 py-2.5 text-slate-700">{bm.cadre}</td>
+                    <td className="px-4 py-2.5 font-mono text-xs text-slate-600">
+                      {bm.divisionCode ?? "ALL"}
+                    </td>
+                    <td className="px-4 py-2.5 text-xs text-slate-700">{bm.kind}</td>
+                    <td className="px-4 py-2.5 text-slate-800">
+                      <span className="font-mono text-xs font-semibold">{bm.competency.code}</span>{" "}
+                      {bm.competency.nameEn}
+                    </td>
+                    <td className="px-4 py-2.5 font-mono font-bold text-slate-900">
+                      L{bm.targetLevel}
+                    </td>
+                    <td className="px-4 py-2.5 text-right">
+                      <BenchmarkDeleteButton
+                        benchmarkId={bm.id}
+                        label={`${bm.designation} ${bm.competency.code}`}
+                      />
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

@@ -15,8 +15,13 @@ import {
 import {
   buildCompetencyHeatmap,
   computeTrainingLift,
+  detectLowMasteryCourses,
   forecastTpacSeatDemand,
+  rankTpacNominationCandidates,
+  type CourseEffectivenessInput,
+  type NominationPriority,
   type PrePostPair,
+  type RankedTpacNominee,
 } from "./domain";
 
 export async function getLearnerDashboardData(actor: ActorContext) {
@@ -228,7 +233,20 @@ export async function getTrainerDashboardData(actor: ActorContext) {
 export async function getAdminDashboardData(actor: ActorContext) {
   await assertPermission(actor, "analytics:admin");
 
-  const [users, competencies, evidence, benchmarks, batches] = await Promise.all([
+  const twelveMonthsAgo = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000);
+
+  const [
+    users,
+    competencies,
+    evidence,
+    benchmarks,
+    batches,
+    draftQuestionsCount,
+    flaggedAttemptsCount,
+    failedJobsCount,
+    enrollments,
+    diagAttempts,
+  ] = await Promise.all([
     db.user.findMany({
       where: { isActive: true },
       include: { division: true },
@@ -241,12 +259,39 @@ export async function getAdminDashboardData(actor: ActorContext) {
         catalogItem: {
           include: {
             mappings: {
-              include: { competency: { select: { code: true } } },
+              include: { competency: { select: { id: true, code: true } } },
             },
           },
         },
       },
       orderBy: { startDate: "asc" },
+    }),
+    db.questionBankItem.count({ where: { status: "DRAFT" } }),
+    db.assessmentAttempt.count({
+      where: { proctoringStatus: { in: ["FLAGGED", "AUTO_SUBMITTED"] } },
+    }),
+    db.jobQueue.count({
+      where: { status: { in: ["FAILED", "DEAD_LETTER"] } },
+    }),
+    db.courseEnrollment.findMany({
+      where: { status: "COMPLETED" },
+      include: {
+        catalogItem: {
+          include: {
+            mappings: {
+              include: { competency: { select: { id: true, code: true } } },
+            },
+          },
+        },
+      },
+    }),
+    db.diagnosticAttempt.findMany({
+      select: {
+        userId: true,
+        competencyId: true,
+        scorePercent: true,
+        submittedAt: true,
+      },
     }),
   ]);
 
@@ -263,9 +308,35 @@ export async function getAdminDashboardData(actor: ActorContext) {
     }
   }
 
+  // Count recent NSSTA_TPAC completions per user for fairness penalty.
+  const recentTpacByUser = new Map<string, number>();
+  for (const enr of enrollments) {
+    if (
+      enr.catalogItem.source === "NSSTA_TPAC" &&
+      enr.completedAt &&
+      enr.completedAt >= twelveMonthsAgo
+    ) {
+      recentTpacByUser.set(enr.userId, (recentTpacByUser.get(enr.userId) ?? 0) + 1);
+    }
+  }
+
   const now = new Date();
   const heatmapInputs: Array<{ divisionCode: string; domain: string; effectiveLevel: number | null }> = [];
   const gapCountByCompetency = new Map<string, number>();
+  const candidatesByCompetency = new Map<
+    string,
+    Array<{
+      userId: string;
+      fullName: string;
+      employeeCode: string;
+      divisionCode: string;
+      cadre: string;
+      targetLevel: number;
+      effectiveLevel: number | null;
+      priority: NominationPriority;
+      recentTpacCount: number;
+    }>
+  >();
   const liftPairs: PrePostPair[] = [];
 
   for (const user of users) {
@@ -316,6 +387,11 @@ export async function getAdminDashboardData(actor: ActorContext) {
         b.cadre === user.cadre &&
         (b.divisionCode === null || b.divisionCode === user.division.code)
     );
+    const highestGapByComp = new Map<
+      string,
+      { targetLevel: number; effectiveLevel: number | null; priority: NominationPriority }
+    >();
+
     for (const bm of userBenchmarks) {
       const key = `${user.id}::${bm.competencyId}`;
       const rows = evidenceByUserComp.get(key) ?? [];
@@ -330,10 +406,45 @@ export async function getAdminDashboardData(actor: ActorContext) {
         })),
         now
       );
-      if ((eff.effectiveLevel ?? 0) < bm.targetLevel) {
+      const gap = bm.targetLevel - (eff.effectiveLevel ?? 0);
+      if (gap > 0) {
         const compCode = bm.competency.code;
         gapCountByCompetency.set(compCode, (gapCountByCompetency.get(compCode) ?? 0) + 1);
+        if (user.role === "OFFICIAL") {
+          const priority: NominationPriority =
+            bm.kind === "CURRENT_ROLE" && gap >= 2
+              ? "CRITICAL"
+              : bm.kind === "CURRENT_ROLE" || gap >= 2
+                ? "HIGH"
+                : bm.kind === "DIVISIONAL_MANDATE"
+                  ? "MEDIUM"
+                  : "LOW";
+          const prev = highestGapByComp.get(compCode);
+          if (!prev || bm.targetLevel > prev.targetLevel) {
+            highestGapByComp.set(compCode, {
+              targetLevel: bm.targetLevel,
+              effectiveLevel: eff.effectiveLevel,
+              priority,
+            });
+          }
+        }
       }
+    }
+
+    for (const [compCode, g] of highestGapByComp.entries()) {
+      const list = candidatesByCompetency.get(compCode) ?? [];
+      list.push({
+        userId: user.id,
+        fullName: user.fullName,
+        employeeCode: user.employeeCode,
+        divisionCode: user.division.code,
+        cadre: user.cadre,
+        targetLevel: g.targetLevel,
+        effectiveLevel: g.effectiveLevel,
+        priority: g.priority,
+        recentTpacCount: recentTpacByUser.get(user.id) ?? 0,
+      });
+      candidatesByCompetency.set(compCode, list);
     }
   }
 
@@ -353,11 +464,77 @@ export async function getAdminDashboardData(actor: ActorContext) {
     gapCountByCompetency
   );
 
+  const tpacNominationRankings: Record<string, RankedTpacNominee[]> = {};
+  for (const row of tpacForecast) {
+    const candidates = candidatesByCompetency.get(row.competencyCode) ?? [];
+    tpacNominationRankings[row.batchCode] = rankTpacNominationCandidates(
+      candidates,
+      row.openSeats
+    );
+  }
+
+  // Course Effectiveness: completions vs subsequent verified diagnostic scores on mapped competency.
+  const effBuckets = new Map<string, CourseEffectivenessInput>();
+  for (const enr of enrollments) {
+    const item = enr.catalogItem;
+    const compId = item.mappings[0]?.competency.id;
+    const compCode = item.mappings[0]?.competency.code ?? "—";
+    let bucket = effBuckets.get(item.id);
+    if (!bucket) {
+      bucket = {
+        catalogItemId: item.id,
+        externalId: item.externalId,
+        courseTitle: item.titleEn,
+        source: item.source,
+        competencyCode: compCode,
+        completionCount: 0,
+        verifiedScores: [],
+      };
+      effBuckets.set(item.id, bucket);
+    }
+    bucket.completionCount += 1;
+
+    if (compId && enr.completedAt) {
+      for (const da of diagAttempts) {
+        if (
+          da.userId === enr.userId &&
+          da.competencyId === compId &&
+          da.submittedAt >= enr.completedAt
+        ) {
+          bucket.verifiedScores.push(da.scorePercent);
+        }
+      }
+    }
+  }
+  const courseEffectiveness = detectLowMasteryCourses(Array.from(effBuckets.values()));
+
   return {
     totalOfficials: users.length,
     totalEvidenceRows: evidence.length,
+    pendingGovernanceCount: draftQuestionsCount + flaggedAttemptsCount,
+    draftQuestionsCount,
+    flaggedAttemptsCount,
+    failedJobsCount,
     heatmap,
     lift,
     tpacForecast,
+    tpacNominationRankings,
+    courseEffectiveness,
+  };
+}
+
+export async function getTpacNominationRanking(
+  actor: ActorContext,
+  batchCode: string
+) {
+  await assertPermission(actor, "analytics:admin");
+  const admin = await getAdminDashboardData(actor);
+  const batch = admin.tpacForecast.find((b) => b.batchCode === batchCode);
+  if (!batch) {
+    throw new Error(`TPAC batch "${batchCode}" not found.`);
+  }
+  return {
+    batch,
+    nominees: admin.tpacNominationRankings[batchCode] ?? [],
   };
 }
