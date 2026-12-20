@@ -23,8 +23,9 @@ yarn-error.log*
 
 # Environment
 .env
-.env.local
-.env*.local
+.env.*
+!.env.example
+KarmSathi*.txt
 
 # Vercel
 .vercel
