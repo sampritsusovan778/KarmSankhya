@@ -29,15 +29,18 @@ export default async function CompetenciesPage({
   const m = MESSAGES[locale];
   const params = await searchParams;
 
-  const targetUserId =
-    session.role === "ADMIN" || session.role === "TRAINER"
-      ? params.userId
-      : session.id;
+  const isStaff = session.role === "ADMIN" || session.role === "TRAINER";
+  const officials = isStaff ? await listOfficialsForSelect(session) : [];
+  const defaultTrainee =
+    session.role === "TRAINER"
+      ? officials.find((o) => o.role === "OFFICIAL") ?? officials[0]
+      : undefined;
 
-  const [matrix, officials] = await Promise.all([
-    getUserCompetencyMatrix(session, targetUserId),
-    listOfficialsForSelect(session),
-  ]);
+  const targetUserId = isStaff
+    ? (params.userId ?? defaultTrainee?.id ?? session.id)
+    : session.id;
+
+  const matrix = await getUserCompetencyMatrix(session, targetUserId);
 
   const activeCount = matrix.rows.filter(
     (r) => r.effective.effectiveLevel !== null

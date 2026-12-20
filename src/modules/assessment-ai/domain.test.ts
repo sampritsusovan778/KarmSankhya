@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  canResolveProctoringStatus,
   canTransitionQuestionStatus,
   computeItemTelemetry,
   createFaceDebounceState,
   deriveCompetencyLevelsFromExam,
   evaluateProctoringStatus,
   isAttemptOvertime,
+  resolveNextProctoringStatus,
   shouldCountFocusViolation,
   shuffleQuestionIds,
   stepFaceDebounce,
@@ -155,5 +157,22 @@ describe("assessment-ai domain: VidyaSathi proctoring integrity helpers", () => 
     state = stepFaceDebounce(state, "NO_FACE", 11_500, 3, 12_000).nextState;
     const suppressed = stepFaceDebounce(state, "NO_FACE", 13_000, 3, 12_000);
     expect(suppressed.shouldFire).toBe(false);
+  });
+});
+
+describe("assessment-ai domain: flagged attempt resolution validation", () => {
+  it("allows resolving only FLAGGED and AUTO_SUBMITTED attempts", () => {
+    expect(canResolveProctoringStatus("FLAGGED")).toBe(true);
+    expect(canResolveProctoringStatus("AUTO_SUBMITTED")).toBe(true);
+    expect(canResolveProctoringStatus("CLEAN")).toBe(false);
+    expect(canResolveProctoringStatus("REVIEWED_APPROVED")).toBe(false);
+    expect(canResolveProctoringStatus("INVALIDATED")).toBe(false);
+  });
+
+  it("maps resolution decisions to REVIEWED_APPROVED / INVALIDATED and rejects invalid states", () => {
+    expect(resolveNextProctoringStatus("FLAGGED", "APPROVE_CREDIT")).toBe("REVIEWED_APPROVED");
+    expect(resolveNextProctoringStatus("AUTO_SUBMITTED", "INVALIDATE")).toBe("INVALIDATED");
+    expect(() => resolveNextProctoringStatus("CLEAN", "APPROVE_CREDIT")).toThrow();
+    expect(() => resolveNextProctoringStatus("INVALIDATED", "APPROVE_CREDIT")).toThrow();
   });
 });

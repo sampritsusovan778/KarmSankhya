@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { BookOpen, GraduationCap, PlayCircle, FileText, ExternalLink, Search } from "lucide-react";
 import type { LibraryResourceItem } from "@/modules/catalog-igot/service";
 
@@ -64,6 +64,18 @@ export function LibraryBrowser({
   const [query, setQuery] = useState(initialQuery);
   const [activeVideo, setActiveVideo] = useState<LibraryResourceItem | null>(null);
   const [readingMaterial, setReadingMaterial] = useState<LibraryResourceItem | null>(null);
+
+  useEffect(() => {
+    if (!activeVideo && !readingMaterial) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setActiveVideo(null);
+        setReadingMaterial(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeVideo, readingMaterial]);
 
   function updateFilters(next: { tab?: string; competency?: string; q?: string }) {
     const params = new URLSearchParams();
@@ -301,6 +313,9 @@ export function LibraryBrowser({
           aria-modal="true"
           aria-label={activeVideo.titleEn}
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setActiveVideo(null);
+          }}
         >
           <div className="w-full max-w-3xl rounded-lg bg-white p-4 shadow-xl space-y-3">
             <div className="flex items-start justify-between gap-4">
@@ -345,6 +360,9 @@ export function LibraryBrowser({
           aria-modal="true"
           aria-label={readingMaterial.titleEn}
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setReadingMaterial(null);
+          }}
         >
           <div className="max-h-[85vh] w-full max-w-3xl overflow-y-auto rounded-lg bg-white p-5 shadow-xl space-y-4">
             <div className="flex items-start justify-between gap-4">

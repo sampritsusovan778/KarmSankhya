@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import type { ProctoringEvent } from "@/modules/assessment-ai/domain";
 
 interface AttemptSummaryRow {
@@ -26,6 +27,8 @@ const BADGE_STYLES: Record<string, string> = {
   CLEAN: "border-emerald-200 bg-emerald-50 text-emerald-900",
   FLAGGED: "border-amber-200 bg-amber-50 text-amber-900",
   AUTO_SUBMITTED: "border-red-200 bg-red-50 text-red-800",
+  REVIEWED_APPROVED: "border-emerald-300 bg-emerald-100 text-emerald-950",
+  INVALIDATED: "border-slate-300 bg-slate-200 text-slate-900",
 };
 
 export function IntegrityAttemptsTable({
@@ -33,10 +36,79 @@ export function IntegrityAttemptsTable({
 }: {
   attempts: AttemptSummaryRow[];
 }) {
+  const router = useRouter();
   const [selected, setSelected] = useState<AttemptSummaryRow | null>(null);
+  const [reviewNote, setReviewNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!selected) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelected(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selected]);
+
+  async function resolveAttempt(decision: "APPROVE_CREDIT" | "INVALIDATE") {
+    if (!selected) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/assessments/attempts/${selected.id}/resolve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          decision,
+          reviewNote: reviewNote.trim(),
+        }),
+      });
+      const body = (await res.json()) as {
+        error?: string;
+        attempt?: { proctoringStatus: string };
+        derivedEvidence?: Array<{ competencyCode: string; derivedLevel: number }>;
+      };
+      if (!res.ok) {
+        setNotice({ kind: "err", text: body.error ?? "Failed to resolve attempt." });
+        return;
+      }
+      const evSummary =
+        body.derivedEvidence && body.derivedEvidence.length > 0
+          ? ` Credited: ${body.derivedEvidence.map((d) => `${d.competencyCode} L${d.derivedLevel}`).join(", ")}.`
+          : "";
+      setNotice({
+        kind: "ok",
+        text: `Attempt marked ${body.attempt?.proctoringStatus ?? decision}.${evSummary}`,
+      });
+      setSelected(null);
+      setReviewNote("");
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const canResolve =
+    selected !== null &&
+    (selected.proctoringStatus === "FLAGGED" ||
+      selected.proctoringStatus === "AUTO_SUBMITTED");
 
   return (
     <div className="space-y-3">
+      {notice && !selected && (
+        <div
+          role={notice.kind === "err" ? "alert" : "status"}
+          className={`rounded border px-3 py-2 text-xs font-medium ${
+            notice.kind === "err"
+              ? "border-red-300 bg-red-50 text-red-800"
+              : "border-emerald-300 bg-emerald-50 text-emerald-900"
+          }`}
+        >
+          {notice.text}
+        </div>
+      )}
+
       <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
         <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
           <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-600">
@@ -90,8 +162,12 @@ export function IntegrityAttemptsTable({
                   <td className="px-4 py-2.5">
                     <button
                       type="button"
-                      onClick={() => setSelected(a)}
-                      className="rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-800 hover:bg-slate-100"
+                      onClick={() => {
+                        setSelected(a);
+                        setReviewNote("");
+                        setNotice(null);
+                      }}
+                      className="cursor-pointer rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-800 hover:bg-slate-100"
                     >
                       View Logs ({a.violationLogs.length})
                     </button>
@@ -109,8 +185,11 @@ export function IntegrityAttemptsTable({
           aria-modal="true"
           aria-label={`Violation logs for ${selected.candidateName}`}
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelected(null);
+          }}
         >
-          <div className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-lg bg-white p-5 shadow-xl space-y-4">
+          <div className="max-h-[85vh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-lg bg-white p-5 shadow-xl">
             <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-3">
               <div>
                 <h3 className="text-base font-bold text-slate-900">
@@ -124,7 +203,7 @@ export function IntegrityAttemptsTable({
               <button
                 type="button"
                 onClick={() => setSelected(null)}
-                className="rounded border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                className="cursor-pointer rounded border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-100"
               >
                 Close
               </button>
@@ -153,6 +232,65 @@ export function IntegrityAttemptsTable({
                   </li>
                 ))}
               </ol>
+            )}
+
+            {canResolve && (
+              <div className="space-y-3 rounded-md border border-blue-200 bg-blue-50/40 p-4">
+                <div>
+                  <h4 className="text-xs font-bold uppercase tracking-wide text-slate-900">
+                    SME Integrity Resolution
+                  </h4>
+                  <p className="mt-0.5 text-[11px] text-slate-600">
+                    Approve credit to release withheld Competency Evidence Ledger entries, or
+                    invalidate this attempt. Recorded permanently in the audit trail.
+                  </p>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="attempt-resolution-note"
+                    className="block text-xs font-semibold text-slate-700"
+                  >
+                    Review Note (min 5 characters)
+                  </label>
+                  <textarea
+                    id="attempt-resolution-note"
+                    rows={2}
+                    value={reviewNote}
+                    onChange={(e) => setReviewNote(e.target.value)}
+                    placeholder="Document reason for approving credit or invalidating the attempt..."
+                    className="mt-1 block w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                  />
+                </div>
+
+                {notice && (
+                  <div
+                    role="alert"
+                    className="rounded border border-red-300 bg-red-50 px-3 py-1.5 text-xs text-red-800"
+                  >
+                    {notice.text}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={busy || reviewNote.trim().length < 5}
+                    onClick={() => resolveAttempt("INVALIDATE")}
+                    className="cursor-pointer rounded border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-800 hover:bg-red-50 disabled:opacity-50"
+                  >
+                    Invalidate Attempt
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy || reviewNote.trim().length < 5}
+                    onClick={() => resolveAttempt("APPROVE_CREDIT")}
+                    className="cursor-pointer rounded bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                  >
+                    Approve Credit
+                  </button>
+                </div>
+              </div>
             )}
           </div>
         </div>

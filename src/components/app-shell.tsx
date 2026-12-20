@@ -15,13 +15,32 @@ interface AppShellProps {
 export function AppShell({ user, locale, activePath, children }: AppShellProps) {
   const m = MESSAGES[locale];
 
-  const primaryItems = [
-    { href: "/dashboard", label: m.navOverview },
-    { href: "/competencies", label: m.navCompetencies },
-    { href: "/catalog", label: m.navCatalog },
-    { href: "/idp", label: m.navIdp },
-    { href: "/assessments", label: m.navAssessments },
-  ];
+  const primaryItems =
+    user.role === "TRAINER"
+      ? [
+          { href: "/dashboard", label: m.navOverview },
+          { href: "/competencies", label: m.navTraineeCompetencies },
+          { href: "/assessments", label: m.navMaterialStudio },
+          { href: "/assessments/review", label: m.navSmeReview },
+          { href: "/idp", label: m.navIdpVerification },
+          { href: "/catalog", label: m.navCatalog },
+        ]
+      : user.role === "ADMIN"
+        ? [
+            { href: "/dashboard", label: m.navOverview },
+            { href: "/competencies", label: m.navTraineeCompetencies },
+            { href: "/assessments", label: m.navMaterialStudio },
+            { href: "/assessments/review", label: m.navSmeReview },
+            { href: "/idp", label: m.navIdpVerification },
+            { href: "/catalog", label: m.navCatalog },
+          ]
+        : [
+            { href: "/dashboard", label: m.navOverview },
+            { href: "/competencies", label: m.navCompetencies },
+            { href: "/catalog", label: m.navCatalog },
+            { href: "/idp", label: m.navIdp },
+            { href: "/assessments", label: m.navAssessments },
+          ];
 
   const adminItems =
     user.role === "ADMIN"

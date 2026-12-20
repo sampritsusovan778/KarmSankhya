@@ -167,6 +167,24 @@ export function GovernedExamRunner({ questions: initialQuestions }: { questions:
     },
   });
 
+  // Auto-start camera preview on mount if webcam permission was already granted on /assessments.
+  const autoStartAttemptedRef = useRef(false);
+  useEffect(() => {
+    if (autoStartAttemptedRef.current || started || result) return;
+    autoStartAttemptedRef.current = true;
+    if (typeof navigator === "undefined" || !navigator.permissions?.query) return;
+    void navigator.permissions
+      .query({ name: "camera" as PermissionName })
+      .then((perm) => {
+        if (perm.state === "granted") {
+          void faceProctor.startCamera();
+        }
+      })
+      .catch(() => {
+        // Browsers that don't expose camera permission query fall back to explicit click.
+      });
+  }, [started, result, faceProctor]);
+
   // Clean teardown of webcam & fullscreen as soon as result arrives.
   useEffect(() => {
     if (result) {
@@ -357,6 +375,15 @@ export function GovernedExamRunner({ questions: initialQuestions }: { questions:
             <span className="absolute bottom-2 left-2 rounded bg-slate-900/80 px-2 py-0.5 font-mono text-[11px] font-bold text-white">
               {faceProctor.status}
             </span>
+            {faceProctor.cameraReady && (
+              <span className="absolute bottom-2 right-2 rounded bg-slate-900/80 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-200">
+                {faceProctor.detectorMode === "blazeface"
+                  ? "BlazeFace AI"
+                  : faceProctor.detectorMode === "liveness"
+                    ? "Local Liveness"
+                    : "Initializing..."}
+              </span>
+            )}
           </div>
 
           <div className="space-y-3 text-xs">
@@ -573,6 +600,7 @@ export function GovernedExamRunner({ questions: initialQuestions }: { questions:
         videoRef={faceProctor.videoRef}
         canvasRef={faceProctor.canvasRef}
         status={faceProctor.status}
+        detectorMode={faceProctor.detectorMode}
         strikeCount={strikeCount}
         maxStrikes={MAX_STRIKES}
       />

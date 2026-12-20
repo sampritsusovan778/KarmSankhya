@@ -20,12 +20,16 @@ export default async function IdpPage({
   const m = MESSAGES[locale];
   const params = await searchParams;
   const isStaff = session.role === "TRAINER" || session.role === "ADMIN";
-  const targetUserId = isStaff && params.userId ? params.userId : session.id;
+  const officials = isStaff ? await listOfficialsForSelect(session) : [];
+  const defaultTrainee =
+    session.role === "TRAINER"
+      ? officials.find((o) => o.role === "OFFICIAL") ?? officials[0]
+      : undefined;
+  const targetUserId = isStaff
+    ? (params.userId ?? defaultTrainee?.id ?? session.id)
+    : session.id;
 
-  const [plan, officials] = await Promise.all([
-    getActiveIdpPlan(session, targetUserId),
-    isStaff ? listOfficialsForSelect(session) : Promise.resolve([]),
-  ]);
+  const plan = await getActiveIdpPlan(session, targetUserId);
 
   const subject = officials.find((o) => o.id === targetUserId);
   const isSelf = targetUserId === session.id;

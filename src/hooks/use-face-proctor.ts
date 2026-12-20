@@ -18,11 +18,32 @@ export type FaceBadgeStatus =
   | "DARK FRAME"
   | "CAMERA LOST";
 
+export type DetectorMode = "initializing" | "blazeface" | "liveness";
+
 const DETECT_INTERVAL_MS = 2500;
+const MEDIAPIPE_INIT_TIMEOUT_MS = 6000;
 const MEDIAPIPE_WASM_CDN =
   "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/wasm";
 const BLAZEFACE_MODEL_URL =
   "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite";
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      reject(new Error("MediaPipe initialization timed out"));
+    }, ms);
+    promise.then(
+      (value) => {
+        window.clearTimeout(timer);
+        resolve(value);
+      },
+      (err: unknown) => {
+        window.clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
 
 export function useFaceProctor({
   active,
@@ -37,12 +58,14 @@ export function useFaceProctor({
   const detectorRef = useRef<FaceDetector | null>(null);
   const canvasMonitorRef = useRef<CanvasPresenceMonitor | null>(null);
   const debounceRef = useRef<FaceDebounceState>(createFaceDebounceState());
+  const initPromiseRef = useRef<Promise<FaceDetector | null> | null>(null);
   const onAnomalyRef = useRef(onAnomaly);
   onAnomalyRef.current = onAnomaly;
 
   const [cameraReady, setCameraReady] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [modelReady, setModelReady] = useState(false);
+  const [detectorMode, setDetectorMode] = useState<DetectorMode>("initializing");
   const [faceCount, setFaceCount] = useState(0);
   const [status, setStatus] = useState<FaceBadgeStatus>("INITIALIZING");
 
@@ -57,31 +80,51 @@ export function useFaceProctor({
     setCameraReady(false);
   }, []);
 
-  const initDetector = useCallback(async () => {
+  const initDetector = useCallback(async (): Promise<FaceDetector | null> => {
     if (detectorRef.current) return detectorRef.current;
-    try {
-      const vision = await FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_CDN);
-      const detector = await FaceDetector.createFromOptions(vision, {
-        baseOptions: { modelAssetPath: BLAZEFACE_MODEL_URL },
-        runningMode: "VIDEO",
-        minDetectionConfidence: 0.55,
-      });
-      detectorRef.current = detector;
-      setModelReady(true);
-      return detector;
-    } catch {
-      // If MediaPipe WASM/model cannot load offline, keep track-state fallback alive without crashing.
-      setModelReady(false);
-      return null;
-    }
+    if (initPromiseRef.current) return initPromiseRef.current;
+
+    const loadTask = (async (): Promise<FaceDetector | null> => {
+      try {
+        const detector = await withTimeout(
+          (async () => {
+            const vision = await FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_CDN);
+            return FaceDetector.createFromOptions(vision, {
+              baseOptions: { modelAssetPath: BLAZEFACE_MODEL_URL },
+              runningMode: "VIDEO",
+              minDetectionConfidence: 0.55,
+            });
+          })(),
+          MEDIAPIPE_INIT_TIMEOUT_MS
+        );
+        detectorRef.current = detector;
+        setModelReady(true);
+        setDetectorMode("blazeface");
+        return detector;
+      } catch {
+        // Offline, blocked CDN, timeout, or missing WebGL — degrade cleanly to Local Liveness.
+        setModelReady(false);
+        setDetectorMode("liveness");
+        return null;
+      } finally {
+        initPromiseRef.current = null;
+      }
+    })();
+
+    initPromiseRef.current = loadTask;
+    return loadTask;
   }, []);
 
   const startCamera = useCallback(async () => {
     setCameraError(null);
     setStatus("INITIALIZING");
+    setDetectorMode((prev) => (prev === "blazeface" ? "blazeface" : "initializing"));
     try {
       if (!navigator.mediaDevices?.getUserMedia) {
         throw new Error("No camera API available in this browser.");
+      }
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
       }
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: "user", width: { ideal: 320 }, height: { ideal: 240 } },
@@ -100,15 +143,34 @@ export function useFaceProctor({
         }
       }
       setCameraReady(true);
+      // Treat active camera stream as immediately live until the first detection cycle refines it.
+      setFaceCount(1);
+      setStatus("FACE LOCKED");
       void initDetector();
     } catch (err) {
       setCameraReady(false);
+      setFaceCount(0);
       setStatus("CAMERA_DENIED");
-      setCameraError(
-        err instanceof Error
-          ? err.message
-          : "Camera permission denied or no webcam detected."
-      );
+      const name = err instanceof Error ? err.name : "";
+      if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+        setCameraError(
+          "Camera permission was denied. Allow Camera access in your browser address bar and retry."
+        );
+      } else if (name === "NotReadableError" || name === "TrackStartError") {
+        setCameraError(
+          "Your webcam is busy in another app (e.g., Zoom, Teams, Meet). Close it and retry."
+        );
+      } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+        setCameraError(
+          "No webcam device was detected on this system. Connect a camera and retry."
+        );
+      } else {
+        setCameraError(
+          err instanceof Error
+            ? err.message
+            : "Camera permission denied or no webcam detected."
+        );
+      }
     }
   }, [initDetector]);
 
@@ -138,11 +200,11 @@ export function useFaceProctor({
     []
   );
 
-  // Throttled 1,500 ms face detection loop with 3-frame debounce + cooldown.
+  // Throttled 2,500 ms face/liveness detection loop with multi-frame debounce + cooldown.
   useEffect(() => {
     if (!cameraReady) return;
 
-    const interval = window.setInterval(() => {
+    const runCheck = () => {
       const video = videoRef.current;
       const stream = streamRef.current;
       const track = stream?.getVideoTracks()[0];
@@ -182,7 +244,7 @@ export function useFaceProctor({
               if (step.shouldFire) onAnomalyRef.current("NO_FACE", res.detail);
             }
           } else if (res.status === "MULTIPLE_FACES") {
-            setFaceCount(res.faceCount);
+            setFaceCount(2);
             setStatus("MULTIPLE FACES");
             if (active) {
               const step = stepFaceDebounce(
@@ -226,9 +288,7 @@ export function useFaceProctor({
 
         const boxes = detections
           .map((d) => d.boundingBox)
-          .filter(
-            (b): b is NonNullable<typeof b> => b !== undefined
-          );
+          .filter((b): b is NonNullable<typeof b> => b !== undefined);
 
         if (count === 1) {
           setStatus("FACE LOCKED");
@@ -260,20 +320,26 @@ export function useFaceProctor({
             onAnomalyRef.current(
               anomalyType,
               count === 0
-                ? "No face detected for 3 consecutive checks (~4.5s)."
+                ? "No face detected for 3 consecutive checks."
                 : `${count} faces detected in camera frame.`
             );
           }
         }
       } catch {
-        // Swallow single-frame inference errors; keep loop alive.
+        // Single-frame inference errors degrade smoothly without crashing UI.
       }
-    }, DETECT_INTERVAL_MS);
+    };
 
-    return () => window.clearInterval(interval);
+    const initialTimer = window.setTimeout(runCheck, 600);
+    const interval = window.setInterval(runCheck, DETECT_INTERVAL_MS);
+
+    return () => {
+      window.clearTimeout(initialTimer);
+      window.clearInterval(interval);
+    };
   }, [cameraReady, active, drawOverlay]);
 
-  // Clean teardown on unmount or when deactivated.
+  // Clean teardown on unmount.
   useEffect(() => {
     return () => {
       stopCamera();
@@ -290,6 +356,7 @@ export function useFaceProctor({
     cameraReady,
     cameraError,
     modelReady,
+    detectorMode,
     faceCount,
     status,
     startCamera,

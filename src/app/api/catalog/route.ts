@@ -3,7 +3,9 @@ import { z } from "zod";
 import { AuthError, requireSession } from "@/modules/identity";
 import { listCatalogItems } from "@/modules/catalog-igot";
 
-const sourceSchema = z.enum(["IGOT_KARMAYOGI", "NSSTA_TPAC"]).optional();
+const sourceSchema = z
+  .enum(["IGOT_KARMAYOGI", "NSSTA_TPAC", "OPEN_SOURCE", "YOUTUBE_LECTURE"])
+  .optional();
 
 export async function GET(request: Request) {
   try {

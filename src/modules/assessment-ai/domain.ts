@@ -65,7 +65,48 @@ export const questionTransitionSchema = z.object({
   nextStatus: z.enum(QUESTION_STATUSES),
   reviewNote: z.string().trim().max(500).optional(),
   stem: z.string().trim().min(10).max(500).optional(),
+  options: z.array(z.string().trim().min(1).max(240)).length(4).optional(),
+  correctIndex: z.number().int().min(0).max(3).optional(),
+  explanations: z.array(z.string().trim().min(1).max(400)).length(4).optional(),
+  bloomsLevel: z.enum(BLOOMS_LEVELS).optional(),
 });
+
+export const manualQuestionSchema = z.object({
+  sourceChunkId: z.string().min(1),
+  competencyId: z.string().min(1),
+  stem: z.string().trim().min(10).max(500),
+  options: z.array(z.string().trim().min(1).max(240)).length(4),
+  correctIndex: z.number().int().min(0).max(3),
+  explanations: z.array(z.string().trim().min(5).max(400)).length(4),
+  bloomsLevel: z.enum(BLOOMS_LEVELS).default("UNDERSTAND"),
+  reviewNote: z.string().trim().max(500).optional(),
+});
+
+export const attemptResolutionSchema = z.object({
+  decision: z.enum(["APPROVE_CREDIT", "INVALIDATE"]),
+  reviewNote: z.string().trim().min(5).max(500),
+});
+
+export type AttemptResolutionDecision = z.infer<typeof attemptResolutionSchema>["decision"];
+
+/**
+ * Pure guard: only FLAGGED or AUTO_SUBMITTED proctored attempts may be resolved by SME/Admin.
+ */
+export function canResolveProctoringStatus(status: string): boolean {
+  return status === "FLAGGED" || status === "AUTO_SUBMITTED";
+}
+
+export function resolveNextProctoringStatus(
+  currentStatus: string,
+  decision: AttemptResolutionDecision
+): "REVIEWED_APPROVED" | "INVALIDATED" {
+  if (!canResolveProctoringStatus(currentStatus)) {
+    throw new Error(
+      `Attempt with proctoringStatus "${currentStatus}" cannot be resolved (must be FLAGGED or AUTO_SUBMITTED).`
+    );
+  }
+  return decision === "APPROVE_CREDIT" ? "REVIEWED_APPROVED" : "INVALIDATED";
+}
 
 export const PROCTORING_EVENT_TYPES = [
   "TAB_SWITCH",

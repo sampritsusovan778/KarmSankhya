@@ -1,7 +1,11 @@
 import { db } from "@/lib/db";
 import { resolveLLMAdapter } from "@/lib/adapters/llm";
 import { formatCitationLabel, parseDocumentBuffer, parseTextMaterial } from "@/lib/parsers";
-import { assertPermission, type ActorContext } from "@/modules/identity";
+import {
+  assertPermission,
+  isNsstaTrainer,
+  type ActorContext,
+} from "@/modules/identity";
 import {
   SOURCE_BASE_CONFIDENCE,
   SOURCE_WEIGHTS,
@@ -14,7 +18,10 @@ import {
   evaluateProctoringStatus,
   generatedMcqSchema,
   isAttemptOvertime,
+  resolveNextProctoringStatus,
   shuffleQuestionIds,
+  type AttemptResolutionDecision,
+  type BloomsLevel,
   type ItemAttemptObservation,
   type ProctoringEvent,
   type ProctoringEventType,
@@ -30,7 +37,7 @@ export async function listTrainingMaterials(actor: ActorContext) {
   await assertPermission(actor, "competency:read", { ownerId: actor.id });
 
   const where =
-    actor.role === "ADMIN"
+    actor.role === "ADMIN" || isNsstaTrainer(actor)
       ? {}
       : actor.role === "TRAINER"
         ? { OR: [{ divisionId: actor.divisionId }, { status: "APPROVED" as const }] }
@@ -254,7 +261,7 @@ export async function listQuestionBankForReview(actor: ActorContext) {
   await assertPermission(actor, "assessment:review", { divisionId: actor.divisionId });
 
   const where =
-    actor.role === "ADMIN"
+    actor.role === "ADMIN" || isNsstaTrainer(actor)
       ? {}
       : { sourceChunk: { material: { divisionId: actor.divisionId } } };
 
@@ -297,6 +304,10 @@ export async function transitionQuestionStatus(
     nextStatus: QuestionStatus;
     reviewNote?: string;
     stem?: string;
+    options?: string[];
+    correctIndex?: number;
+    explanations?: string[];
+    bloomsLevel?: BloomsLevel;
   }
 ) {
   const existing = await db.questionBankItem.findUnique({
@@ -319,8 +330,15 @@ export async function transitionQuestionStatus(
     );
   }
 
-  if (existing.status !== "DRAFT" && existing.status !== "APPROVED" && input.stem && input.stem !== existing.stem) {
-    throw new Error("Question stem may only be edited while in DRAFT or APPROVED status.");
+  const hasContentEdit =
+    input.stem !== undefined ||
+    input.options !== undefined ||
+    input.correctIndex !== undefined ||
+    input.explanations !== undefined ||
+    input.bloomsLevel !== undefined;
+
+  if (existing.status !== "DRAFT" && existing.status !== "APPROVED" && hasContentEdit) {
+    throw new Error("Question content may only be edited while in DRAFT or APPROVED status.");
   }
 
   return db.$transaction(async (tx) => {
@@ -331,6 +349,10 @@ export async function transitionQuestionStatus(
         verifiedById: actor.id,
         reviewNote: input.reviewNote ?? existing.reviewNote,
         stem: input.stem ?? existing.stem,
+        ...(input.options !== undefined ? { options: input.options } : {}),
+        ...(input.correctIndex !== undefined ? { correctIndex: input.correctIndex } : {}),
+        ...(input.explanations !== undefined ? { explanations: input.explanations } : {}),
+        ...(input.bloomsLevel !== undefined ? { bloomsLevel: input.bloomsLevel } : {}),
       },
     });
 
@@ -347,13 +369,81 @@ export async function transitionQuestionStatus(
         reason:
           input.reviewNote ??
           (isSameStatusEdit
-            ? `Updated ${existing.status} wording/review note`
+            ? `Updated ${existing.status} content/review note`
             : `Transitioned ${existing.status} -> ${input.nextStatus}`),
-        metadata: { from: existing.status, to: input.nextStatus, isSameStatusEdit },
+        metadata: { from: existing.status, to: input.nextStatus, isSameStatusEdit, hasContentEdit },
       },
     });
 
     return updated;
+  });
+}
+
+export async function createManualDraftMcq(
+  actor: ActorContext,
+  input: {
+    sourceChunkId: string;
+    competencyId: string;
+    stem: string;
+    options: string[];
+    correctIndex: number;
+    explanations: string[];
+    bloomsLevel: BloomsLevel;
+    reviewNote?: string;
+  }
+) {
+  const chunk = await db.materialChunk.findUnique({
+    where: { id: input.sourceChunkId },
+    include: { material: true },
+  });
+  if (!chunk) {
+    throw new Error("Source chunk not found.");
+  }
+
+  await assertPermission(actor, "assessment:review", {
+    divisionId: chunk.material.divisionId,
+  });
+
+  const citationLabel = chunk.pageNumber
+    ? `${chunk.material.fileName} (p. ${chunk.pageNumber})`
+    : chunk.slideNumber
+      ? `${chunk.material.fileName} (slide ${chunk.slideNumber})`
+      : chunk.timestampRange
+        ? `${chunk.material.fileName} [${chunk.timestampRange}]`
+        : `${chunk.material.fileName} (chunk ${chunk.chunkIndex + 1})`;
+
+  return db.$transaction(async (tx) => {
+    const created = await tx.questionBankItem.create({
+      data: {
+        competencyId: input.competencyId,
+        sourceChunkId: chunk.id,
+        stem: input.stem,
+        options: input.options,
+        correctIndex: input.correctIndex,
+        explanations: input.explanations,
+        bloomsLevel: input.bloomsLevel,
+        status: "DRAFT",
+        citationLabel,
+        reviewNote: input.reviewNote ?? "Manually authored DRAFT MCQ",
+      },
+    });
+
+    await tx.auditLog.create({
+      data: {
+        actorId: actor.id,
+        actorEmail: actor.email,
+        actorRole: actor.role,
+        action: "GOVERNANCE_TRANSITION",
+        entityType: "QuestionBankItem",
+        entityId: created.id,
+        divisionId: chunk.material.divisionId,
+        cadre: actor.cadre,
+        reason: input.reviewNote ?? "Manually authored grounded DRAFT MCQ",
+        metadata: { from: null, to: "DRAFT", sourceChunkId: chunk.id },
+      },
+    });
+
+    return created;
   });
 }
 
@@ -526,7 +616,7 @@ export async function getQuestionItemTelemetry(actor: ActorContext) {
   await assertPermission(actor, "assessment:review", { divisionId: actor.divisionId });
 
   const [allowedQuestions, attempts] = await Promise.all([
-    actor.role === "TRAINER"
+    actor.role === "TRAINER" && !isNsstaTrainer(actor)
       ? db.questionBankItem.findMany({
           where: { sourceChunk: { material: { divisionId: actor.divisionId } } },
           select: { id: true },
@@ -980,7 +1070,9 @@ export async function listAssessmentAttemptsForReview(actor: ActorContext) {
   await assertPermission(actor, "assessment:review", { divisionId: actor.divisionId });
 
   const where =
-    actor.role === "ADMIN" ? {} : { user: { divisionId: actor.divisionId } };
+    actor.role === "ADMIN" || isNsstaTrainer(actor)
+      ? {}
+      : { user: { divisionId: actor.divisionId } };
 
   const attempts = await db.assessmentAttempt.findMany({
     where,
@@ -1016,4 +1108,146 @@ export async function listAssessmentAttemptsForReview(actor: ActorContext) {
     submittedAt: a.submittedAt ? a.submittedAt.toISOString() : null,
     violationLogs: parseProctoringEventsArray(a.proctoringEvents),
   }));
+}
+
+export async function resolveProctoredAttempt(
+  actor: ActorContext,
+  input: {
+    attemptId: string;
+    decision: AttemptResolutionDecision;
+    reviewNote: string;
+  }
+) {
+  const attempt = await db.assessmentAttempt.findUnique({
+    where: { id: input.attemptId },
+    include: {
+      user: {
+        select: { id: true, divisionId: true, cadre: true, fullName: true },
+      },
+    },
+  });
+
+  if (!attempt) {
+    throw new Error("Assessment attempt not found.");
+  }
+
+  await assertPermission(actor, "assessment:review", {
+    divisionId: attempt.user.divisionId,
+  });
+
+  const nextStatus = resolveNextProctoringStatus(attempt.proctoringStatus, input.decision);
+
+  return db.$transaction(async (tx) => {
+    const updated = await tx.assessmentAttempt.update({
+      where: { id: attempt.id },
+      data: { proctoringStatus: nextStatus },
+      select: {
+        id: true,
+        proctoringStatus: true,
+        scorePercent: true,
+        userId: true,
+      },
+    });
+
+    const derivedEvidence: Array<{
+      competencyCode: string;
+      derivedLevel: number;
+      scorePercent: number;
+    }> = [];
+
+    if (input.decision === "APPROVE_CREDIT" && Array.isArray(attempt.responses)) {
+      const existingEvidenceCount = await tx.competencyEvidence.count({
+        where: { referenceId: attempt.id, source: "DIAGNOSTIC" },
+      });
+
+      if (existingEvidenceCount === 0) {
+        const obs: Array<{ competencyId: string; isCorrect: boolean }> = [];
+        for (const entry of attempt.responses) {
+          if (
+            entry !== null &&
+            typeof entry === "object" &&
+            "competencyId" in entry &&
+            "isCorrect" in entry &&
+            typeof entry.competencyId === "string" &&
+            typeof entry.isCorrect === "boolean"
+          ) {
+            obs.push({
+              competencyId: entry.competencyId,
+              isCorrect: entry.isCorrect,
+            });
+          }
+        }
+
+        if (obs.length > 0) {
+          const compIds = Array.from(new Set(obs.map((o) => o.competencyId)));
+          const [activeCounts, competencies] = await Promise.all([
+            tx.questionBankItem.groupBy({
+              by: ["competencyId"],
+              where: { status: "ACTIVE", competencyId: { in: compIds } },
+              _count: { id: true },
+            }),
+            tx.competency.findMany({
+              where: { id: { in: compIds } },
+              select: { id: true, code: true, validityMonths: true },
+            }),
+          ]);
+
+          const activeMap = new Map(activeCounts.map((r) => [r.competencyId, r._count.id]));
+          const compMeta = new Map(competencies.map((c) => [c.id, c]));
+          const compScores = deriveCompetencyLevelsFromExam(obs, activeMap);
+          const now = new Date();
+
+          for (const cs of compScores) {
+            const meta = compMeta.get(cs.competencyId);
+            if (!meta) continue;
+            await tx.competencyEvidence.create({
+              data: {
+                userId: attempt.userId,
+                competencyId: cs.competencyId,
+                source: "DIAGNOSTIC",
+                level: cs.derivedLevel,
+                weight: SOURCE_WEIGHTS.DIAGNOSTIC,
+                confidence: SOURCE_BASE_CONFIDENCE.DIAGNOSTIC,
+                verifiedById: actor.id,
+                referenceId: attempt.id,
+                notes: `SME-approved proctored attempt "${attempt.title}" (${cs.correctCount}/${cs.questionCount}, ${cs.scorePercent}%) — ${input.reviewNote}`,
+                observedAt: now,
+                expiresAt: computeExpiryDate(now, meta.validityMonths),
+              },
+            });
+            derivedEvidence.push({
+              competencyCode: meta.code,
+              derivedLevel: cs.derivedLevel,
+              scorePercent: cs.scorePercent,
+            });
+          }
+        }
+      }
+    }
+
+    await tx.auditLog.create({
+      data: {
+        actorId: actor.id,
+        actorEmail: actor.email,
+        actorRole: actor.role,
+        action: "GOVERNANCE_TRANSITION",
+        entityType: "AssessmentAttempt",
+        entityId: attempt.id,
+        divisionId: attempt.user.divisionId,
+        cadre: attempt.user.cadre,
+        reason: input.reviewNote,
+        metadata: {
+          from: attempt.proctoringStatus,
+          to: nextStatus,
+          decision: input.decision,
+          derivedEvidence,
+        },
+      },
+    });
+
+    return {
+      attempt: updated,
+      derivedEvidence,
+    };
+  });
 }

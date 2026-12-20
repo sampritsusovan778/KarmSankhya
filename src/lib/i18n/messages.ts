@@ -17,6 +17,10 @@ export interface Messages {
   navAnalytics: string;
   navAudit: string;
   navSync: string;
+  navTraineeCompetencies: string;
+  navMaterialStudio: string;
+  navSmeReview: string;
+  navIdpVerification: string;
   headingSyncConsole: string;
   headingCompetencies: string;
   timelineHeading: string;
@@ -60,6 +64,10 @@ export const MESSAGES: Record<Locale, Messages> = {
     navAnalytics: "Analytics",
     navAudit: "Audit Trail",
     navSync: "iGOT Sync",
+    navTraineeCompetencies: "Trainees & Competencies",
+    navMaterialStudio: "Material & MCQ Studio",
+    navSmeReview: "SME Review & Integrity",
+    navIdpVerification: "Trainee IDP Verification",
     headingSyncConsole: "iGOT Sync & Job Queue Console",
     headingCompetencies: "FRAC Matrix & Evidence Ledger",
     timelineHeading: "Timeline",
@@ -101,6 +109,10 @@ export const MESSAGES: Record<Locale, Messages> = {
     navAnalytics: "विश्लेषण",
     navAudit: "ऑडिट ट्रेल",
     navSync: "iGOT सिंक",
+    navTraineeCompetencies: "प्रशिक्षु एवं दक्षताएँ",
+    navMaterialStudio: "सामग्री एवं MCQ स्टूडियो",
+    navSmeReview: "SME समीक्षा एवं अखंडता",
+    navIdpVerification: "प्रशिक्षु IDP सत्यापन",
     headingSyncConsole: "iGOT सिंक एवं जॉब कतार कंसोल",
     headingCompetencies: "FRAC दक्षता मैट्रिक्स एवं साक्ष्य बही",
     timelineHeading: "समयरेखा",

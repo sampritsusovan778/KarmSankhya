@@ -1,5 +1,9 @@
 import { db } from "@/lib/db";
-import { assertPermission, type ActorContext } from "@/modules/identity";
+import {
+  assertPermission,
+  isNsstaTrainer,
+  type ActorContext,
+} from "@/modules/identity";
 import {
   computeEffectiveCompetency,
   getUserGapReport,
@@ -68,43 +72,64 @@ export async function getLearnerDashboardData(actor: ActorContext) {
 export async function getTrainerDashboardData(actor: ActorContext) {
   await assertPermission(actor, "analytics:trainer", { divisionId: actor.divisionId });
 
-  const isTrainerScoped = actor.role === "TRAINER";
+  const isTrainerScoped = actor.role === "TRAINER" && !isNsstaTrainer(actor);
 
-  const [materials, questionsByStatus, jobs, diagAttempts, examAttempts, competencies] =
-    await Promise.all([
-      db.trainingMaterial.groupBy({
-        by: ["status"],
-        where: isTrainerScoped ? { divisionId: actor.divisionId } : {},
-        _count: { id: true },
-      }),
-      db.questionBankItem.groupBy({
-        by: ["status"],
-        where: isTrainerScoped
-          ? { sourceChunk: { material: { divisionId: actor.divisionId } } }
-          : {},
-        _count: { id: true },
-      }),
-      db.jobQueue.findMany({
-        where: { queueName: "material-ingestion" },
-        orderBy: { createdAt: "desc" },
-        take: 10,
-        select: { id: true, jobType: true, status: true, attempts: true, createdAt: true },
-      }),
-      db.diagnosticAttempt.findMany({
-        where: isTrainerScoped ? { user: { divisionId: actor.divisionId } } : {},
-        select: {
-          scorePercent: true,
-          competency: { select: { id: true, code: true, nameEn: true } },
-        },
-      }),
-      db.assessmentAttempt.findMany({
-        where: isTrainerScoped ? { user: { divisionId: actor.divisionId } } : {},
-        select: { scorePercent: true, responses: true },
-      }),
-      db.competency.findMany({
-        select: { id: true, code: true, nameEn: true },
-      }),
-    ]);
+  const [
+    materials,
+    questionsByStatus,
+    jobs,
+    diagAttempts,
+    examAttempts,
+    competencies,
+    flaggedAttemptsCount,
+    activeTraineesCount,
+  ] = await Promise.all([
+    db.trainingMaterial.groupBy({
+      by: ["status"],
+      where: isTrainerScoped ? { divisionId: actor.divisionId } : {},
+      _count: { id: true },
+    }),
+    db.questionBankItem.groupBy({
+      by: ["status"],
+      where: isTrainerScoped
+        ? { sourceChunk: { material: { divisionId: actor.divisionId } } }
+        : {},
+      _count: { id: true },
+    }),
+    db.jobQueue.findMany({
+      where: { queueName: "material-ingestion" },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+      select: { id: true, jobType: true, status: true, attempts: true, createdAt: true },
+    }),
+    db.diagnosticAttempt.findMany({
+      where: isTrainerScoped ? { user: { divisionId: actor.divisionId } } : {},
+      select: {
+        scorePercent: true,
+        competency: { select: { id: true, code: true, nameEn: true } },
+      },
+    }),
+    db.assessmentAttempt.findMany({
+      where: isTrainerScoped ? { user: { divisionId: actor.divisionId } } : {},
+      select: { scorePercent: true, responses: true },
+    }),
+    db.competency.findMany({
+      select: { id: true, code: true, nameEn: true },
+    }),
+    db.assessmentAttempt.count({
+      where: {
+        proctoringStatus: { in: ["FLAGGED", "AUTO_SUBMITTED"] },
+        ...(isTrainerScoped ? { user: { divisionId: actor.divisionId } } : {}),
+      },
+    }),
+    db.user.count({
+      where: {
+        isActive: true,
+        role: "OFFICIAL",
+        ...(isTrainerScoped ? { divisionId: actor.divisionId } : {}),
+      },
+    }),
+  ]);
 
   const compMeta = new Map(competencies.map((c) => [c.id, c]));
 
@@ -182,6 +207,9 @@ export async function getTrainerDashboardData(actor: ActorContext) {
     INSUFFICIENT_DATA: telemetryItems.filter((i) => i.healthLabel === "INSUFFICIENT_DATA").length,
   };
 
+  const pendingMaterialsCount =
+    materials.find((m) => m.status === "PENDING")?._count.id ?? 0;
+
   return {
     materialsByStatus: materials.map((m) => ({ status: m.status, count: m._count.id })),
     questionsByStatus: questionsByStatus.map((q) => ({ status: q.status, count: q._count.id })),
@@ -191,6 +219,9 @@ export async function getTrainerDashboardData(actor: ActorContext) {
     })),
     weakCompetencies,
     telemetryHealthSummary,
+    flaggedAttemptsCount,
+    pendingMaterialsCount,
+    activeTraineesCount,
   };
 }
 

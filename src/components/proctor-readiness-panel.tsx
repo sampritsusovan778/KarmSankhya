@@ -1,122 +1,41 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Camera, CheckCircle2, AlertTriangle, Maximize2, ShieldCheck } from "lucide-react";
-import {
-  CanvasPresenceMonitor,
-  stopStreamTracks,
-  type MonitorStatus,
-} from "@/lib/proctoring/face-monitor";
+import { useFaceProctor } from "@/hooks/use-face-proctor";
+
+function modeBadgeLabel(mode: "initializing" | "blazeface" | "liveness"): string {
+  if (mode === "blazeface") return "BlazeFace AI";
+  if (mode === "liveness") return "Local Liveness";
+  return "Initializing...";
+}
 
 export function ProctorReadinessPanel({
   activeQuestionCount,
 }: {
   activeQuestionCount: number;
 }) {
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const monitorRef = useRef<CanvasPresenceMonitor | null>(null);
-
-  const [cameraOk, setCameraOk] = useState(false);
-  const [frameOk, setFrameOk] = useState(false);
   const [fullscreenOk, setFullscreenOk] = useState(false);
-  const [status, setStatus] = useState<MonitorStatus | "IDLE">("IDLE");
-  const [message, setMessage] = useState(
-    "Click 'Test & Allow Webcam' to verify camera permission and live video frames."
-  );
-  const [errorDetail, setErrorDetail] = useState<string | null>(null);
-  const [checking, setChecking] = useState(false);
+
+  const proctor = useFaceProctor({
+    active: false,
+    onAnomaly: () => {
+      // Pre-flight readiness check does not record strikes.
+    },
+  });
 
   useEffect(() => {
     setFullscreenOk(
       typeof document !== "undefined" && Boolean(document.documentElement.requestFullscreen)
     );
-    return () => {
-      stopStreamTracks(streamRef.current);
-      streamRef.current = null;
-    };
   }, []);
 
-  useEffect(() => {
-    if (!cameraOk) return;
-    const handle = window.setInterval(async () => {
-      const monitor = monitorRef.current;
-      if (!monitor) return;
-      const result = await monitor.inspect(videoRef.current, streamRef.current);
-      setStatus(result.status);
-      setMessage(result.detail);
-      setFrameOk(result.status === "OK");
-    }, 2500);
-    return () => window.clearInterval(handle);
-  }, [cameraOk]);
-
-  const runWebcamCheck = useCallback(async () => {
-    setChecking(true);
-    setErrorDetail(null);
-    try {
-      if (!navigator.mediaDevices?.getUserMedia) {
-        setErrorDetail(
-          "Your browser does not expose webcam access (getUserMedia). Open this portal in a modern Chrome/Edge window over localhost or HTTPS."
-        );
-        return;
-      }
-
-      stopStreamTracks(streamRef.current);
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
-        audio: false,
-      });
-      streamRef.current = stream;
-
-      const video = videoRef.current;
-      if (video) {
-        video.srcObject = stream;
-        video.muted = true;
-        video.playsInline = true;
-        try {
-          await video.play();
-        } catch {
-          // Video autoplay may settle after metadata loads.
-        }
-      }
-
-      monitorRef.current = new CanvasPresenceMonitor();
-      setCameraOk(true);
-      setStatus("OK");
-      setFrameOk(true);
-      setMessage("Camera active — verifying live frame brightness and presence.");
-    } catch (err) {
-      setCameraOk(false);
-      setFrameOk(false);
-      setStatus("CAMERA_LOST");
-      const name = err instanceof Error ? err.name : "";
-      if (name === "NotAllowedError" || name === "PermissionDeniedError") {
-        setErrorDetail(
-          "Camera permission was denied. Click the camera/lock icon in your browser address bar, set Camera to Allow, and retry."
-        );
-      } else if (name === "NotReadableError" || name === "TrackStartError") {
-        setErrorDetail(
-          "Your webcam is busy in another app (e.g., Zoom, Teams, Meet). Close the other app and click retry."
-        );
-      } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
-        setErrorDetail(
-          "No webcam device was detected on this system. Connect a camera and retry."
-        );
-      } else {
-        setErrorDetail(
-          "Unable to initialize webcam. Verify browser camera permissions and try again."
-        );
-      }
-    } finally {
-      setChecking(false);
-    }
-  }, []);
-
-  const canProceed = cameraOk && frameOk && fullscreenOk && activeQuestionCount > 0;
+  const presenceOk = proctor.cameraReady && proctor.faceCount === 1;
+  const canProceed = proctor.cameraReady && presenceOk && fullscreenOk && activeQuestionCount > 0;
 
   return (
-    <section className="rounded-lg border-2 border-slate-200 bg-white p-6 space-y-5">
+    <section className="space-y-5 rounded-lg border-2 border-slate-200 bg-white p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-blue-900">
@@ -126,29 +45,40 @@ export function ProctorReadinessPanel({
             Webcam &amp; System Allowance Verification
           </h2>
           <p className="mt-0.5 text-xs text-slate-600">
-            Checks run 100% locally in your browser. Zero video or images are uploaded.
+            Uses the same client-side proctoring pipeline as the exam. Zero video or images are
+            uploaded.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void runWebcamCheck()}
-          disabled={checking}
-          className="inline-flex items-center gap-2 rounded-md border-2 border-blue-900 bg-white px-4 py-2 text-xs font-semibold text-blue-900 hover:bg-blue-50 disabled:opacity-60"
-        >
-          <Camera className="h-4 w-4" aria-hidden="true" />
-          {checking ? "Checking..." : cameraOk ? "Re-test Webcam" : "Test & Allow Webcam"}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {proctor.cameraReady && (
+            <span className="rounded border border-slate-300 bg-slate-100 px-2.5 py-1 font-mono text-[11px] font-semibold text-slate-800">
+              Mode: {modeBadgeLabel(proctor.detectorMode)}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => void proctor.startCamera()}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-md border-2 border-blue-900 bg-white px-4 py-2 text-xs font-semibold text-blue-900 hover:bg-blue-50"
+          >
+            <Camera className="h-4 w-4" aria-hidden="true" />
+            {proctor.cameraReady ? "Re-test Webcam" : "Test & Allow Webcam"}
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-5 md:grid-cols-12">
         <div className="relative overflow-hidden rounded-md border-2 border-slate-300 bg-slate-950 md:col-span-5">
           <video
-            ref={videoRef}
+            ref={proctor.videoRef}
             muted
             playsInline
             className="aspect-video w-full object-cover"
           />
-          {!cameraOk && (
+          <canvas
+            ref={proctor.canvasRef}
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+          />
+          {!proctor.cameraReady && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-900/90 px-4 text-center text-xs text-slate-300">
               <Camera className="h-6 w-6 text-slate-400" aria-hidden="true" />
               <span>Camera preview will appear after permission is granted.</span>
@@ -156,14 +86,14 @@ export function ProctorReadinessPanel({
           )}
           <span
             className={`absolute bottom-2 left-2 rounded px-2 py-0.5 font-mono text-[10px] font-bold ${
-              status === "OK"
+              proctor.status === "FACE LOCKED"
                 ? "bg-emerald-600 text-white"
-                : status === "IDLE"
+                : proctor.status === "INITIALIZING"
                   ? "bg-slate-700 text-slate-200"
                   : "bg-amber-500 text-slate-950"
             }`}
           >
-            {status}
+            {proctor.status}
           </span>
         </div>
 
@@ -174,7 +104,7 @@ export function ProctorReadinessPanel({
                 <Camera className="h-4 w-4 text-slate-600" aria-hidden="true" />
                 Webcam Permission
               </span>
-              {cameraOk ? (
+              {proctor.cameraReady ? (
                 <span className="inline-flex items-center gap-1 font-semibold text-emerald-800">
                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Allowed
                 </span>
@@ -185,15 +115,16 @@ export function ProctorReadinessPanel({
             <li className="flex items-center justify-between rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5">
               <span className="inline-flex items-center gap-2 font-medium text-slate-800">
                 <ShieldCheck className="h-4 w-4 text-slate-600" aria-hidden="true" />
-                Live Frame &amp; Lighting Liveness
+                Single Face / Liveness Check
               </span>
-              {frameOk ? (
+              {presenceOk ? (
                 <span className="inline-flex items-center gap-1 font-semibold text-emerald-800">
-                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Verified
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Locked (
+                  {modeBadgeLabel(proctor.detectorMode)})
                 </span>
               ) : (
                 <span className="font-medium text-slate-500">
-                  {cameraOk ? status : "Waiting"}
+                  {proctor.cameraReady ? proctor.status : "Pending"}
                 </span>
               )}
             </li>
@@ -212,15 +143,13 @@ export function ProctorReadinessPanel({
             </li>
           </ul>
 
-          <p className="text-xs text-slate-600">{message}</p>
-
-          {errorDetail && (
+          {proctor.cameraError && (
             <div
               role="alert"
               className="flex items-start gap-2 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-900"
             >
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{errorDetail}</span>
+              <span>{proctor.cameraError}</span>
             </div>
           )}
 

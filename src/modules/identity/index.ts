@@ -5,6 +5,7 @@ import { AuthError } from "./service";
 export {
   evaluateAccess,
   hasRole,
+  isNsstaTrainer,
   type AccessDecision,
   type AccessResource,
   type ActorContext,

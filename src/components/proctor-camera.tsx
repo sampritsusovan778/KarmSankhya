@@ -1,12 +1,13 @@
 "use client";
 
 import type { RefObject } from "react";
-import type { FaceBadgeStatus } from "@/hooks/use-face-proctor";
+import type { DetectorMode, FaceBadgeStatus } from "@/hooks/use-face-proctor";
 
 interface ProctorCameraProps {
   videoRef: RefObject<HTMLVideoElement | null>;
   canvasRef: RefObject<HTMLCanvasElement | null>;
   status: FaceBadgeStatus;
+  detectorMode?: DetectorMode;
   strikeCount: number;
   maxStrikes: number;
 }
@@ -15,6 +16,7 @@ export function ProctorCamera({
   videoRef,
   canvasRef,
   status,
+  detectorMode,
   strikeCount,
   maxStrikes,
 }: ProctorCameraProps) {
@@ -55,6 +57,15 @@ export function ProctorCamera({
           {strikeCount}/{maxStrikes}
         </span>
       </div>
+      {detectorMode && (
+        <div className="border-t border-slate-800 px-2 py-0.5 text-center font-mono text-[9px] text-slate-300">
+          {detectorMode === "blazeface"
+            ? "BlazeFace AI"
+            : detectorMode === "liveness"
+              ? "Local Liveness"
+              : "Loading detector..."}
+        </div>
+      )}
     </div>
   );
 }

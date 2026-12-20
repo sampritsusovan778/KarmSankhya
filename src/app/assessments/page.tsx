@@ -40,17 +40,19 @@ export default async function AssessmentsPage() {
           </div>
           {isStaff && (
             <div className="flex gap-2">
-              <Link
-                href="/assessments/exam"
-                className="rounded bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-950"
-              >
-                {m.actionTakeExam} ({activeQuestions.length})
-              </Link>
+              {session.role === "ADMIN" && (
+                <Link
+                  href="/assessments/exam"
+                  className="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100"
+                >
+                  {m.actionTakeExam} ({activeQuestions.length})
+                </Link>
+              )}
               <Link
                 href="/assessments/review"
-                className="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100"
+                className="rounded bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-950"
               >
-                {m.actionSmeQueue}
+                {m.navSmeReview}
               </Link>
             </div>
           )}

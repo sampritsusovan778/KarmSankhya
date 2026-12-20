@@ -6,13 +6,23 @@ const official = {
   email: "ananya.rao@mospi.gov.in",
   role: "OFFICIAL" as const,
   divisionId: "div-nad",
+  divisionCode: "NAD",
   cadre: "ISS",
 };
-const trainer = {
+const nsstaTrainer = {
   id: "u-trn-1",
   email: "meera.iyer@nssta.gov.in",
   role: "TRAINER" as const,
   divisionId: "div-nssta",
+  divisionCode: "NSSTA",
+  cadre: "ISS",
+};
+const divisionalTrainer = {
+  id: "u-trn-2",
+  email: "div.trainer@mospi.gov.in",
+  role: "TRAINER" as const,
+  divisionId: "div-nad",
+  divisionCode: "NAD",
   cadre: "ISS",
 };
 const admin = {
@@ -20,6 +30,7 @@ const admin = {
   email: "vikram.sharma@diid.gov.in",
   role: "ADMIN" as const,
   divisionId: "div-diid",
+  divisionCode: "DIID",
   cadre: "ISS",
 };
 
@@ -36,11 +47,26 @@ describe("RBAC/ABAC evaluateAccess", () => {
     expect(evaluateAccess(official, "competency:read", { cadre: "SSS" }).allowed).toBe(false);
   });
 
-  it("allows TRAINER to review assessments and ingest materials in scope", () => {
-    expect(evaluateAccess(trainer, "assessment:review", { divisionId: "div-nssta" }).allowed).toBe(true);
-    expect(evaluateAccess(trainer, "material:ingest", { divisionId: "div-nssta" }).allowed).toBe(true);
-    expect(evaluateAccess(trainer, "assessment:review", { divisionId: "div-nad" }).allowed).toBe(false);
-    expect(evaluateAccess(trainer, "audit:read").allowed).toBe(false);
+  it("allows NSSTA national faculty cross-division trainee access while denying admin actions", () => {
+    expect(evaluateAccess(nsstaTrainer, "competency:read", { divisionId: "div-nad" }).allowed).toBe(true);
+    expect(evaluateAccess(nsstaTrainer, "competency:read", { divisionId: "div-sdrd" }).allowed).toBe(true);
+    expect(evaluateAccess(nsstaTrainer, "catalog:read", { divisionId: "div-nad" }).allowed).toBe(true);
+    expect(evaluateAccess(nsstaTrainer, "assessment:review", { divisionId: "div-nad" }).allowed).toBe(true);
+    expect(evaluateAccess(nsstaTrainer, "material:ingest", { divisionId: "div-sdrd" }).allowed).toBe(true);
+    expect(evaluateAccess(nsstaTrainer, "analytics:trainer", { divisionId: "div-nad" }).allowed).toBe(true);
+    expect(evaluateAccess(nsstaTrainer, "audit:read").allowed).toBe(false);
+    expect(evaluateAccess(nsstaTrainer, "users:manage").allowed).toBe(false);
+    expect(evaluateAccess(nsstaTrainer, "competency:manage").allowed).toBe(false);
+    expect(evaluateAccess(nsstaTrainer, "catalog:manage").allowed).toBe(false);
+    expect(evaluateAccess(nsstaTrainer, "analytics:admin").allowed).toBe(false);
+  });
+
+  it("keeps non-NSSTA divisional trainers strictly scoped to their own division", () => {
+    expect(evaluateAccess(divisionalTrainer, "assessment:review", { divisionId: "div-nad" }).allowed).toBe(true);
+    expect(evaluateAccess(divisionalTrainer, "material:ingest", { divisionId: "div-nad" }).allowed).toBe(true);
+    expect(evaluateAccess(divisionalTrainer, "assessment:review", { divisionId: "div-sdrd" }).allowed).toBe(false);
+    expect(evaluateAccess(divisionalTrainer, "competency:read", { divisionId: "div-sdrd" }).allowed).toBe(false);
+    expect(evaluateAccess(divisionalTrainer, "audit:read").allowed).toBe(false);
   });
 
   it("allows ADMIN cross-division governance and audit read", () => {

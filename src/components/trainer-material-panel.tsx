@@ -20,6 +20,15 @@ interface MaterialView {
   chunks: Array<{ id: string; chunkIndex: number; content: string }>;
 }
 
+const BLOOMS_LEVELS = [
+  "REMEMBER",
+  "UNDERSTAND",
+  "APPLY",
+  "ANALYZE",
+  "EVALUATE",
+  "CREATE",
+] as const;
+
 export function TrainerMaterialPanel({
   competencies,
   materials,
@@ -37,6 +46,19 @@ export function TrainerMaterialPanel({
   const [selectedChunkByMaterial, setSelectedChunkByMaterial] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+
+  // Manual Draft MCQ Authoring state
+  const firstChunkMaterial = materials.find((m) => m.chunks.length > 0);
+  const [manualChunkId, setManualChunkId] = useState(
+    firstChunkMaterial?.chunks[0]?.id ?? ""
+  );
+  const [manualCompetencyId, setManualCompetencyId] = useState(competencies[0]?.id ?? "");
+  const [manualBlooms, setManualBlooms] = useState<(typeof BLOOMS_LEVELS)[number]>("UNDERSTAND");
+  const [manualStem, setManualStem] = useState("");
+  const [manualOptions, setManualOptions] = useState<string[]>(["", "", "", ""]);
+  const [manualCorrectIndex, setManualCorrectIndex] = useState(0);
+  const [manualExplanations, setManualExplanations] = useState<string[]>(["", "", "", ""]);
+  const [manualReviewNote, setManualReviewNote] = useState("");
 
   async function onUpload(event: FormEvent) {
     event.preventDefault();
@@ -127,13 +149,66 @@ export function TrainerMaterialPanel({
     }
   }
 
+  async function onCreateManualMcq(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/assessments/questions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sourceChunkId: manualChunkId,
+          competencyId: manualCompetencyId,
+          stem: manualStem.trim(),
+          options: manualOptions.map((o) => o.trim()),
+          correctIndex: manualCorrectIndex,
+          explanations: manualExplanations.map((e) => e.trim()),
+          bloomsLevel: manualBlooms,
+          reviewNote: manualReviewNote.trim() || undefined,
+        }),
+      });
+      const body = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setNotice({ kind: "err", text: body.error ?? "Failed to author manual MCQ." });
+        return;
+      }
+      setManualStem("");
+      setManualOptions(["", "", "", ""]);
+      setManualExplanations(["", "", "", ""]);
+      setManualCorrectIndex(0);
+      setManualReviewNote("");
+      setNotice({
+        kind: "ok",
+        text: "Manual DRAFT MCQ saved with source provenance. Open SME Review & Integrity Queue to approve.",
+      });
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const allChunks = materials.flatMap((m) =>
+    m.chunks.map((c) => ({
+      id: c.id,
+      label: `${m.competencyCode} · ${m.title} — Chunk ${c.chunkIndex + 1}`,
+    }))
+  );
+
+  const manualReady =
+    manualChunkId.length > 0 &&
+    manualCompetencyId.length > 0 &&
+    manualStem.trim().length >= 10 &&
+    manualOptions.every((o) => o.trim().length > 0) &&
+    manualExplanations.every((e) => e.trim().length >= 5);
+
   return (
     <div className="space-y-6">
       <form
         onSubmit={onUpload}
         className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-white p-5 md:grid-cols-6"
       >
-        <h2 className="md:col-span-6 text-base font-bold text-slate-900">
+        <h2 className="text-base font-bold text-slate-900 md:col-span-6">
           Upload Training Material (PDF / DOCX / PPTX / Transcript)
         </h2>
 
@@ -219,16 +294,190 @@ export function TrainerMaterialPanel({
           />
         </div>
 
-        <div className="md:col-span-6 flex justify-end">
+        <div className="flex justify-end md:col-span-6">
           <button
             type="submit"
             disabled={busy || (!file && rawText.trim().length < 40)}
-            className="rounded bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-950 disabled:opacity-50"
+            className="cursor-pointer rounded bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-950 disabled:opacity-50"
           >
             {busy ? "Processing..." : "Upload & Parse Chunks"}
           </button>
         </div>
       </form>
+
+      {/* Collapsible Manual Draft MCQ Authoring Form */}
+      <details className="rounded-lg border border-slate-200 bg-white">
+        <summary className="cursor-pointer px-5 py-3.5 text-sm font-bold text-slate-900 hover:bg-slate-50">
+          Author Manual Draft MCQ (works without LLM provider)
+        </summary>
+        <form onSubmit={onCreateManualMcq} className="space-y-3 border-t border-slate-200 p-5">
+          {allChunks.length === 0 ? (
+            <p className="text-xs text-slate-600">
+              Upload at least one training material first so every manual MCQ links to a real
+              provenance chunk.
+            </p>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                <div>
+                  <label
+                    htmlFor="manual-chunk"
+                    className="block text-xs font-semibold text-slate-700"
+                  >
+                    Source Provenance Chunk
+                  </label>
+                  <select
+                    id="manual-chunk"
+                    value={manualChunkId}
+                    onChange={(e) => setManualChunkId(e.target.value)}
+                    className="mt-1 block w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                  >
+                    {allChunks.map((ch) => (
+                      <option key={ch.id} value={ch.id}>
+                        {ch.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="manual-comp"
+                    className="block text-xs font-semibold text-slate-700"
+                  >
+                    Competency
+                  </label>
+                  <select
+                    id="manual-comp"
+                    value={manualCompetencyId}
+                    onChange={(e) => setManualCompetencyId(e.target.value)}
+                    className="mt-1 block w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                  >
+                    {competencies.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.code} — {c.nameEn}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="manual-blooms"
+                    className="block text-xs font-semibold text-slate-700"
+                  >
+                    Bloom&apos;s Level
+                  </label>
+                  <select
+                    id="manual-blooms"
+                    value={manualBlooms}
+                    onChange={(e) => {
+                      const val = BLOOMS_LEVELS.find((b) => b === e.target.value);
+                      if (val) setManualBlooms(val);
+                    }}
+                    className="mt-1 block w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                  >
+                    {BLOOMS_LEVELS.map((lvl) => (
+                      <option key={lvl} value={lvl}>
+                        {lvl}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="manual-stem"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  Question Stem (min 10 characters)
+                </label>
+                <textarea
+                  id="manual-stem"
+                  rows={2}
+                  value={manualStem}
+                  onChange={(e) => setManualStem(e.target.value)}
+                  placeholder="Write a concise, unambiguous assessment question..."
+                  className="mt-1 block w-full rounded border border-slate-300 px-2.5 py-1.5 text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                {[0, 1, 2, 3].map((idx) => (
+                  <div
+                    key={idx}
+                    className={`space-y-1.5 rounded border p-2.5 ${
+                      manualCorrectIndex === idx
+                        ? "border-emerald-300 bg-emerald-50/50"
+                        : "border-slate-200 bg-slate-50"
+                    }`}
+                  >
+                    <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-700">
+                      <input
+                        type="radio"
+                        name="manual-correct"
+                        checked={manualCorrectIndex === idx}
+                        onChange={() => setManualCorrectIndex(idx)}
+                      />
+                      Option {String.fromCharCode(65 + idx)}
+                      {manualCorrectIndex === idx ? " (Correct)" : ""}
+                    </label>
+                    <input
+                      type="text"
+                      value={manualOptions[idx] ?? ""}
+                      onChange={(e) => {
+                        const next = [...manualOptions];
+                        next[idx] = e.target.value;
+                        setManualOptions(next);
+                      }}
+                      placeholder={`Answer choice ${String.fromCharCode(65 + idx)}`}
+                      className="block w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs"
+                    />
+                    <input
+                      type="text"
+                      value={manualExplanations[idx] ?? ""}
+                      onChange={(e) => {
+                        const next = [...manualExplanations];
+                        next[idx] = e.target.value;
+                        setManualExplanations(next);
+                      }}
+                      placeholder="Explanation (min 5 characters)"
+                      className="block w-full rounded border border-slate-200 bg-white px-2 py-1 text-[11px]"
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div className="min-w-60 flex-1">
+                  <label
+                    htmlFor="manual-note"
+                    className="block text-xs font-semibold text-slate-700"
+                  >
+                    SME Review Note (optional)
+                  </label>
+                  <input
+                    id="manual-note"
+                    type="text"
+                    value={manualReviewNote}
+                    onChange={(e) => setManualReviewNote(e.target.value)}
+                    placeholder="Source section or SME rationale"
+                    className="mt-1 block w-full rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={busy || !manualReady}
+                  className="cursor-pointer rounded bg-blue-900 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-950 disabled:opacity-50"
+                >
+                  Save Manual Draft MCQ
+                </button>
+              </div>
+            </>
+          )}
+        </form>
+      </details>
 
       {notice && (
         <div
@@ -250,7 +499,7 @@ export function TrainerMaterialPanel({
           const selectedChunk = mat.chunks.find((c) => c.id === selectedId);
 
           return (
-            <div key={mat.id} className="rounded-lg border border-slate-200 bg-white p-4 space-y-3">
+            <div key={mat.id} className="space-y-3 rounded-lg border border-slate-200 bg-white p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-xs">
                   <span className="font-mono font-semibold text-blue-900">
@@ -265,7 +514,7 @@ export function TrainerMaterialPanel({
                       type="button"
                       disabled={busy}
                       onClick={() => approveMaterial(mat.id)}
-                      className="rounded bg-emerald-700 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+                      className="cursor-pointer rounded bg-emerald-700 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
                     >
                       Approve Material
                     </button>
@@ -305,7 +554,7 @@ export function TrainerMaterialPanel({
                       type="button"
                       disabled={busy || !selectedId}
                       onClick={() => generateMcqs(mat.id, selectedId)}
-                      className="rounded bg-blue-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-950 disabled:opacity-60"
+                      className="cursor-pointer rounded bg-blue-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-950 disabled:opacity-60"
                     >
                       Generate Draft MCQs
                     </button>

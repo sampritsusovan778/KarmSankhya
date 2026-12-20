@@ -9,6 +9,7 @@ export interface ActorContext {
   email: string;
   role: UserRole;
   divisionId: string;
+  divisionCode?: string;
   cadre: string;
 }
 
@@ -75,6 +76,12 @@ export interface AccessDecision {
   reason: string;
 }
 
+export function isNsstaTrainer(
+  actor: Pick<ActorContext, "role" | "divisionCode">
+): boolean {
+  return actor.role === "TRAINER" && actor.divisionCode === "NSSTA";
+}
+
 export function evaluateAccess(
   actor: ActorContext,
   action: PermissionAction,
@@ -94,6 +101,13 @@ export function evaluateAccess(
 
   if (resource?.ownerId && resource.ownerId === actor.id) {
     return { allowed: true, reason: "Authorized as resource owner" };
+  }
+
+  if (isNsstaTrainer(actor)) {
+    return {
+      allowed: true,
+      reason: "Authorized by NSSTA national faculty scope",
+    };
   }
 
   if (resource?.divisionId && resource.divisionId !== actor.divisionId) {

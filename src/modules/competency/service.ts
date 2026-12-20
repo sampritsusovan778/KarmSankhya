@@ -1,6 +1,11 @@
 import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
-import { AuthError, assertPermission, type ActorContext } from "@/modules/identity";
+import {
+  AuthError,
+  assertPermission,
+  isNsstaTrainer,
+  type ActorContext,
+} from "@/modules/identity";
 import {
   SOURCE_BASE_CONFIDENCE,
   SOURCE_WEIGHTS,
@@ -613,9 +618,11 @@ export async function listOfficialsForSelect(actor: ActorContext) {
   const where =
     actor.role === "ADMIN"
       ? { isActive: true }
-      : actor.role === "TRAINER"
-        ? { isActive: true, divisionId: actor.divisionId }
-        : { id: actor.id };
+      : isNsstaTrainer(actor)
+        ? { isActive: true, role: "OFFICIAL" as const, id: { not: actor.id } }
+        : actor.role === "TRAINER"
+          ? { isActive: true, divisionId: actor.divisionId }
+          : { id: actor.id };
 
   return db.user.findMany({
     where,
@@ -625,6 +632,7 @@ export async function listOfficialsForSelect(actor: ActorContext) {
       employeeCode: true,
       designation: true,
       cadre: true,
+      role: true,
       division: { select: { code: true } },
     },
     orderBy: { fullName: "asc" },
