@@ -1,25 +1,15 @@
 import type { Metadata } from "next";
 import {
   IBM_Plex_Mono,
-  Inter,
-  Newsreader,
+  Lexend,
   Noto_Sans_Devanagari,
 } from "next/font/google";
 import "./globals.css";
 import { getActiveLocale } from "@/lib/i18n/server";
 
-const inter = Inter({
+const lexend = Lexend({
   subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
-  variable: "--font-inter",
-  display: "swap",
-});
-
-const newsreader = Newsreader({
-  subsets: ["latin"],
-  weight: ["400", "500"],
-  style: ["normal", "italic"],
-  variable: "--font-newsreader",
+  variable: "--font-lexend",
   display: "swap",
 });
 
@@ -53,7 +43,7 @@ export default async function RootLayout({
   return (
     <html
       lang={locale}
-      className={`${inter.variable} ${newsreader.variable} ${ibmMono.variable} ${devanagari.variable}`}
+      className={`${lexend.variable} ${ibmMono.variable} ${devanagari.variable}`}
     >
       <body className="min-h-screen bg-[#EEF0F2] font-sans text-[#0F1115] antialiased">
         {children}
